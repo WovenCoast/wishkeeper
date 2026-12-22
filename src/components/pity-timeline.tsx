@@ -30,7 +30,7 @@ export function PityTimeline({ data, pool }: { data: PoolStats; pool: PoolInfo }
   }, []);
 
   return (
-    <section>
+    <section className="chart">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
         <h2 className="text-xl font-bold">Pity timeline</h2>
         <p className="flex flex-wrap items-center gap-x-3" aria-live="polite">
@@ -107,7 +107,7 @@ function Column({
         onPointerEnter={onPick}
         onFocus={onPick}
       >
-        <span className="absolute inset-x-0 bottom-0 flex flex-col items-center" style={{ height }}>
+        <span className="grow-column absolute inset-x-0 bottom-0 flex flex-col items-center" style={{ height }}>
           <span
             className={`absolute bottom-full flex flex-col items-center transition-transform ${active ? "-translate-y-1" : ""}`}
           >

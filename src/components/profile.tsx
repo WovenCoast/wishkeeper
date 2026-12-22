@@ -150,7 +150,7 @@ function BestArtifacts({ builds }: { builds: PlayerBuild[] }) {
     <section>
       <h2 className="mb-1 text-xl font-bold">Your best artifacts</h2>
       <p className="mb-4 text-sm text-muted">By crit value: CRIT Rate substat doubled, plus CRIT DMG substat.</p>
-      <ul className="artifact-row">
+      <ul className="artifact-row reveal">
         {best.map(({ artifact, item }) => (
           <ArtifactCard key={item.id + artifact.slot} artifact={artifact} owner={{ name: item.name, item }} />
         ))}

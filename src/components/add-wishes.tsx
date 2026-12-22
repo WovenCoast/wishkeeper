@@ -34,9 +34,11 @@ export function AddWishes() {
           <div className="mb-7">
             <Tabs label="How to add wishes" options={[...METHODS]} value={method} onChange={setMethod} />
           </div>
-          {method === "link" && <ImportLink key={account.uid} onLoaded={startReview} />}
-          {method === "file" && <ImportFile key={account.uid} onLoaded={startReview} />}
-          {method === "manual" && <ManualEntry key={account.uid} />}
+          <div key={method} className="enter">
+            {method === "link" && <ImportLink key={account.uid} onLoaded={startReview} />}
+            {method === "file" && <ImportFile key={account.uid} onLoaded={startReview} />}
+            {method === "manual" && <ManualEntry key={account.uid} />}
+          </div>
         </>
       )}
     </div>

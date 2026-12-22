@@ -72,7 +72,7 @@ export function Rankings({ uid, saved }: { uid: string; saved?: { savedAt: numbe
         </div>
       )}
       {open ? (
-        <div className="max-w-2xl space-y-4">
+        <div className="enter max-w-2xl space-y-4">
           <p>Akasha only shows this data to people, not to other sites, so it has to be copied across by hand.</p>
           <ol className="list-decimal space-y-2 pl-5">
             <li>

@@ -33,7 +33,9 @@ export function Overview() {
     );
   }
 
-  const pools = POOLS.filter((p) => p.id === "character" || p.id === "weapon" || p.id === "standard" || stats[p.id].total);
+  const pools = POOLS.filter(
+    (p) => p.id === "character" || p.id === "weapon" || p.id === "standard" || stats[p.id].total,
+  );
   return (
     <>
       <PageTitle aside={<Tabs label="Banner type" options={pools} value={poolId} onChange={setPoolId} />}>
@@ -47,7 +49,7 @@ export function Overview() {
           </Link>
         </p>
       )}
-      <div key={poolId} className="space-y-12">
+      <div key={poolId} className="enter space-y-12">
         <CurrentRun data={data} pool={pool} />
         <Totals data={data} pool={pool} />
         {data.fives.length > 0 && <PityTimeline data={data} pool={pool} />}
@@ -83,7 +85,7 @@ function CurrentRun({ data, pool }: { data: PoolStats; pool: PoolInfo }) {
           : `Decided by a ${pool.roll}`;
 
   return (
-    <section className="panel relative overflow-hidden">
+    <section className="hero panel relative overflow-hidden">
       {latest?.item && (
         <SplashArt
           item={latest.item}
@@ -123,7 +125,7 @@ function Totals({ data, pool }: { data: PoolStats; pool: PoolInfo }) {
   const difference =
     data.averagePity !== undefined && pool.expectedPity ? data.averagePity - pool.expectedPity : undefined;
   return (
-    <dl className="grid grid-cols-2 gap-x-6 gap-y-7 sm:grid-cols-3 lg:grid-cols-5">
+    <dl className="reveal grid grid-cols-2 gap-x-6 gap-y-7 sm:grid-cols-3 lg:grid-cols-5">
       <Stat
         label="Total pulls"
         value={data.total.toLocaleString("en")}
@@ -198,7 +200,7 @@ function FiveStarLog({ data, pool }: { data: PoolStats; pool: PoolInfo }) {
 
 function PullCard({ pull, pool }: { pull: Pull; pool: PoolInfo }) {
   return (
-    <li className="panel flex items-center gap-3 p-3">
+    <li className="reveal panel flex items-center gap-3 p-3">
       <Portrait item={pull.item} name={pull.name} rarity={5} size={56} />
       <div className="min-w-0 flex-1">
         <p className="truncate font-semibold">{pull.name}</p>
@@ -223,7 +225,7 @@ function Luck({ data, pool }: { data: PoolStats; pool: PoolInfo }) {
   // Nobody is luckier than everyone, so stop short of 0 and 100.
   const percent = Math.min(99, Math.max(1, Math.round(share * 100)));
   return (
-    <section>
+    <section className="reveal">
       <h2 className="mb-2 text-xl font-bold">Your luck</h2>
       <p className="mb-4">
         Luckier than <span className="text-3xl font-semibold">{percent}%</span> of players
@@ -259,7 +261,7 @@ function RollResults({ data, pool }: { data: PoolStats; pool: PoolInfo }) {
   if (parts.length === 0) return null;
 
   return (
-    <section>
+    <section className="reveal">
       <h2 className="mb-3 text-xl font-bold">{pool.roll} results</h2>
       <div className="mb-4 flex h-5 gap-0.5" aria-hidden>
         {parts.map((p) => (
@@ -302,7 +304,7 @@ function PitySpread({ data, pool }: { data: PoolStats; pool: PoolInfo }) {
   const highest = Math.max(...bins.map((b) => b.count));
 
   return (
-    <section>
+    <section className="chart">
       <h2 className="mb-3 text-xl font-bold">When your 5★s arrive</h2>
       <div className="flex h-40 items-end gap-0.5 border-b border-line">
         {bins.map((b) => (
@@ -312,7 +314,10 @@ function PitySpread({ data, pool }: { data: PoolStats; pool: PoolInfo }) {
             title={`Pulls ${b.from} to ${b.to}: ${b.count}`}
           >
             {b.count > 0 && <span className="text-sm tabular-nums">{b.count}</span>}
-            <div className="w-full max-w-6 rounded-t bg-mark" style={{ height: `${(b.count / highest) * 82}%` }} />
+            <div
+              className="grow-bar w-full max-w-6 rounded-t bg-mark"
+              style={{ height: `${(b.count / highest) * 82}%` }}
+            />
           </div>
         ))}
       </div>

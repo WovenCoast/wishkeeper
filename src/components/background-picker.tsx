@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { db } from "@/lib/db";
 import type { NameCard } from "@/lib/types";
+import { Presence } from "./motion";
 import { nameCardUrl } from "./player-plate";
 import { useTracker } from "./tracker";
 import { ErrorNote, iconUrl, Tabs } from "./ui";
@@ -28,7 +29,7 @@ export function BackgroundPicker() {
   const pick = (background: string | undefined) => void db.accounts.update(account.uid, { background });
 
   return (
-    <section id="background">
+    <section id="background" className="reveal">
       <h2 className="mb-1 text-xl font-bold">Site background</h2>
       <p className="mb-4 max-w-prose text-muted">
         Any namecard in the game, even ones you don&apos;t own. This only changes how the site looks for you.
@@ -64,7 +65,9 @@ export function BackgroundPicker() {
           </div>
         </div>
       </div>
-      {open && <CardGrid current={current} onPick={pick} />}
+      <Presence open={open} className="origin-top">
+        <CardGrid current={current} onPick={pick} />
+      </Presence>
     </section>
   );
 }

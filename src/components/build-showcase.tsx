@@ -85,7 +85,7 @@ function Stage({ build, item, wished }: { build: PlayerBuild; item: Item; wished
   if (stats.bonus) rows.push([`${stats.bonus.name} Bonus`, percent(stats.bonus.value)]);
 
   return (
-    <article className="stage panel" style={tint(item)}>
+    <article className="stage enter panel" style={tint(item)}>
       <SplashArt item={item} className="stage-art" sizes="(min-width: 1024px) 1200px, 760px" eager />
       <Constellation level={build.constellation} />
       <div className="stage-info">
@@ -209,7 +209,7 @@ function Equipment({
           <span className="font-semibold text-fg">{totalCritValue(artifacts).toFixed(1)}</span> total crit value
         </p>
       </div>
-      <ul className="artifact-row">
+      <ul className="artifact-row reveal">
         {artifacts.map((a) => (
           <ArtifactCard key={a.slot} artifact={a} />
         ))}

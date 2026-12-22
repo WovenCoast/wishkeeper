@@ -57,7 +57,7 @@ export function TenPull({
   }
 
   return (
-    <form onSubmit={save} className="panel space-y-5 p-5 sm:p-6">
+    <form onSubmit={save} className="enter panel space-y-5 p-5 sm:p-6">
       <div>
         <h2 className="text-xl font-bold">Ten-pull right now</h2>
         <p className="text-sm text-muted">

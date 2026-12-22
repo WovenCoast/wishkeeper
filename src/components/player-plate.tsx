@@ -7,6 +7,7 @@ import { setActiveAccount } from "@/lib/db";
 import { bestBuild, totalCritValue } from "@/lib/player";
 import { getServer } from "@/lib/servers";
 import type { Account, Item } from "@/lib/types";
+import { Presence } from "./motion";
 import { useTrackerState } from "./tracker";
 import { iconUrl, Star } from "./ui";
 
@@ -20,15 +21,15 @@ function useFace(account: Account): { item?: Item; caption?: string } {
   const saved = players.profiles.get(account.uid);
   const build = saved && bestBuild(saved.profile.builds, saved.rankings?.list);
   const item = build && index && findCharacter(index, build.characterId);
-  if (item) return { item, caption: `Best build: ${item.name}, ${totalCritValue(build.artifacts).toFixed(1)} crit value` };
+  if (item)
+    return { item, caption: `Best build: ${item.name}, ${totalCritValue(build.artifacts).toFixed(1)} crit value` };
 
   if (account.uid !== active?.uid || !stats) return {};
   const latest = [...stats.character.fives, ...stats.standard.fives]
     .filter((p) => p.item?.kind === "character")
-    .reduce<{ time: string; item?: Item }>(
-      (a, p) => (p.wish.time > a.time ? { time: p.wish.time, item: p.item } : a),
-      { time: "" },
-    ).item;
+    .reduce<{ time: string; item?: Item }>((a, p) => (p.wish.time > a.time ? { time: p.wish.time, item: p.item } : a), {
+      time: "",
+    }).item;
   return latest ? { item: latest, caption: `Latest 5★ character: ${latest.name}` } : {};
 }
 
@@ -90,7 +91,9 @@ export function PlayerPlate({ account }: { account: Account }) {
       >
         <Avatar account={account} size={42} />
         <span className="min-w-0 flex-1 leading-tight">
-          <span className="-my-1 block truncate py-1 leading-snug font-semibold">{nameOf(account, profile?.nickname)}</span>
+          <span className="-my-1 block truncate py-1 leading-snug font-semibold">
+            {nameOf(account, profile?.nickname)}
+          </span>
           <span className="block truncate text-sm opacity-85">
             {profile?.level ? `AR ${profile.level}` : getServer(account.server).name}
             {profile?.level && profile.worldLevel !== undefined && `, WL ${profile.worldLevel}`}
@@ -120,54 +123,55 @@ export function PlayerPlate({ account }: { account: Account }) {
           <path d="m1 1.500 5 5 5-5" />
         </svg>
       </button>
-      {open && (
-        <div
-          id="player-card"
-          className="absolute top-full right-0 z-30 mt-2 w-[min(22rem,calc(100vw-2rem))] max-h-[calc(100dvh-6rem)] overflow-x-hidden overflow-y-auto rounded-md border border-line bg-surface shadow-xl max-md:w-full"
-        >
-          <PlayerCard account={account} onLeave={() => setOpen(false)} />
-          {accounts.length > 1 && (
-            <ul aria-label="Switch account" className="border-t border-line p-2">
-              {accounts
-                .filter((a) => a.uid !== account.uid)
-                .map((a) => {
-                  const other = players.profiles.get(a.uid)?.profile;
-                  return (
-                    <li key={a.uid}>
-                      <button
-                        className="flex w-full items-center gap-3 rounded p-2 text-left hover:bg-raised"
-                        onClick={() => {
-                          setOpen(false);
-                          void setActiveAccount(a.uid);
-                        }}
-                      >
-                        <Avatar account={a} size={36} />
-                        <span className="min-w-0 leading-tight">
-                          <span className="-my-1 block truncate py-1 leading-snug font-semibold">{nameOf(a, other?.nickname)}</span>
-                          <span className="block text-sm text-muted">
-                            {other?.level ? `AR ${other.level}, ` : ""}
-                            {getServer(a.server).name}
-                          </span>
+      <Presence
+        open={open}
+        id="player-card"
+        className="absolute origin-top-right top-full right-0 z-30 mt-2 w-[min(22rem,calc(100vw-2rem))] max-h-[calc(100dvh-6rem)] overflow-x-hidden overflow-y-auto rounded-md border border-line bg-surface shadow-xl max-md:w-full"
+      >
+        <PlayerCard account={account} onLeave={() => setOpen(false)} />
+        {accounts.length > 1 && (
+          <ul aria-label="Switch account" className="border-t border-line p-2">
+            {accounts
+              .filter((a) => a.uid !== account.uid)
+              .map((a) => {
+                const other = players.profiles.get(a.uid)?.profile;
+                return (
+                  <li key={a.uid}>
+                    <button
+                      className="flex w-full items-center gap-3 rounded p-2 text-left hover:bg-raised"
+                      onClick={() => {
+                        setOpen(false);
+                        void setActiveAccount(a.uid);
+                      }}
+                    >
+                      <Avatar account={a} size={36} />
+                      <span className="min-w-0 leading-tight">
+                        <span className="-my-1 block truncate py-1 leading-snug font-semibold">
+                          {nameOf(a, other?.nickname)}
                         </span>
-                      </button>
-                    </li>
-                  );
-                })}
-            </ul>
-          )}
-          <div className="grid grid-cols-2 gap-2 border-t border-line p-3">
-            <Link href="/profile" className="btn" onClick={() => setOpen(false)}>
-              Profile
-            </Link>
-            <Link href="/settings" className="btn" onClick={() => setOpen(false)}>
-              Settings
-            </Link>
-            <Link href="/settings#add-account" className="btn col-span-2" onClick={() => setOpen(false)}>
-              Add another account
-            </Link>
-          </div>
+                        <span className="block text-sm text-muted">
+                          {other?.level ? `AR ${other.level}, ` : ""}
+                          {getServer(a.server).name}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+          </ul>
+        )}
+        <div className="grid grid-cols-2 gap-2 border-t border-line p-3">
+          <Link href="/profile" className="btn" onClick={() => setOpen(false)}>
+            Profile
+          </Link>
+          <Link href="/settings" className="btn" onClick={() => setOpen(false)}>
+            Settings
+          </Link>
+          <Link href="/settings#add-account" className="btn col-span-2" onClick={() => setOpen(false)}>
+            Add another account
+          </Link>
         </div>
-      )}
+      </Presence>
     </div>
   );
 }
@@ -175,7 +179,10 @@ export function PlayerPlate({ account }: { account: Account }) {
 /** A number beside the icon the game uses for it. The name shows on hover and to screen readers. */
 function PlateStat({ icon, label, value }: { icon: string; label: string; value: string | number }) {
   return (
-    <span className="flex items-center justify-end gap-1.5 text-sm leading-none font-semibold tabular-nums" title={label}>
+    <span
+      className="flex items-center justify-end gap-1.5 text-sm leading-none font-semibold tabular-nums"
+      title={label}
+    >
       <span className="sr-only">{label}</span>
       {value}
       {/* eslint-disable-next-line @next/next/no-img-element -- small remote icon, already sized */}
@@ -209,7 +216,9 @@ function PlayerCard({ account, onLeave }: { account: Account; onLeave: () => voi
       >
         <Avatar account={account} size={64} />
         <div className="min-w-0 pb-0.5 leading-tight">
-          <p className="-my-1 truncate py-1 font-display text-xl leading-snug font-bold">{nameOf(account, profile?.nickname)}</p>
+          <p className="-my-1 truncate py-1 font-display text-xl leading-snug font-bold">
+            {nameOf(account, profile?.nickname)}
+          </p>
           <p className="text-sm">
             UID {account.uid}, {getServer(account.server).name}
           </p>

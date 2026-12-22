@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useRef } from "react";
+import { SlidingMark, type MarkPosition } from "./motion";
 
 const TABS = [
   { href: "/", name: "Overview", icon: "M12 3c.9 5.200 3.800 8.100 9 9-5.200.900-8.100 3.800-9 9-.900-5.200-3.800-8.100-9-9 5.200-.900 8.100-3.800 9-9Z" },
@@ -13,6 +15,7 @@ const TABS = [
 /** Navigation for phones, within thumb reach. Profile and Settings are in the player card instead. */
 export function BottomBar() {
   const pathname = usePathname();
+  const mark: MarkPosition = useRef(null);
   const tab = ({ href, name, icon }: (typeof TABS)[number]) => {
     const active = pathname === href;
     return (
@@ -20,11 +23,11 @@ export function BottomBar() {
         key={href}
         href={href}
         aria-current={active ? "page" : undefined}
-        className={`flex flex-col items-center justify-center gap-1 text-xs font-medium ${active ? "text-fg" : "text-muted"}`}
+        className={`relative flex flex-col items-center justify-center gap-1 text-xs font-medium ${active ? "text-fg" : "text-muted"}`}
       >
         <svg
           viewBox="0 0 24 24"
-          className={`size-6 ${active ? "fill-mark/30 stroke-mark" : "fill-none stroke-current"}`}
+          className={`size-6 ${active ? "tab-pop fill-mark/30 stroke-mark" : "fill-none stroke-current"}`}
           strokeWidth="1.75"
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -33,6 +36,7 @@ export function BottomBar() {
           <path d={icon} />
         </svg>
         {name}
+        {active && <SlidingMark positionRef={mark} className="inset-x-4 -top-px h-0.5 rounded-full bg-mark" />}
       </Link>
     );
   };

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { Account } from "@/lib/types";
+import { SlidingMark, type MarkPosition } from "./motion";
 import { PlayerPlate } from "./player-plate";
 import { Star } from "./ui";
 
@@ -32,6 +33,7 @@ function useScrolled() {
 export function SiteHeader({ account }: { account: Account | null | undefined }) {
   const pathname = usePathname();
   const { top, scrolled } = useScrolled();
+  const mark: MarkPosition = useRef(null);
 
   return (
     <>
@@ -62,11 +64,12 @@ export function SiteHeader({ account }: { account: Account | null | undefined })
                       key={page.href}
                       href={page.href}
                       aria-current={active ? "page" : undefined}
-                      className={`border-b-2 px-2.5 py-2 font-medium whitespace-nowrap ${
-                        active ? "border-mark text-fg" : "border-transparent text-muted hover:text-fg"
+                      className={`relative px-2.5 py-2 font-medium whitespace-nowrap transition-colors ${
+                        active ? "text-fg" : "text-muted hover:text-fg"
                       }`}
                     >
                       {page.name}
+                      {active && <SlidingMark positionRef={mark} className="inset-x-0 bottom-0 h-0.5 bg-mark" />}
                     </Link>
                   );
                 })}

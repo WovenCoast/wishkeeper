@@ -30,7 +30,7 @@ export function Settings() {
         <BackgroundPicker key={`background-${account.uid}`} />
         <Data />
         <GameData />
-        <section id="add-account">
+        <section id="add-account" className="reveal">
           <h2 className="mb-4 text-xl font-bold">Add another account</h2>
           <AccountForm />
         </section>
@@ -52,7 +52,7 @@ function StartingPoints() {
   }
 
   return (
-    <section id="starting-point">
+    <section id="starting-point" className="reveal">
       <h2 className="mb-1 text-xl font-bold">Starting point</h2>
       <p className="mb-4 max-w-prose text-muted">
         Where your pity stood just before your oldest recorded wish. Enter 0 if your history goes back to your very
@@ -121,7 +121,7 @@ function Data() {
   }
 
   return (
-    <section>
+    <section className="reveal">
       <h2 className="mb-1 text-xl font-bold">Your data</h2>
       <p className="mb-4 max-w-prose text-muted">
         Everything is stored in this browser. Clearing site data deletes it, so keep a backup. Use the same file to move
@@ -177,7 +177,7 @@ function GameData() {
   const latest = banners.reduce((a, b) => (b.start.wall > a.start.wall ? b : a));
 
   return (
-    <section>
+    <section className="reveal">
       <h2 className="mb-1 text-xl font-bold">Characters and banners</h2>
       <p className="mb-4 max-w-prose text-muted">
         Checked for updates every hour. You have {characters} characters, {items.length - characters} weapons and
@@ -209,14 +209,14 @@ function DeleteAccount() {
   const label = account.nickname || account.uid;
 
   return (
-    <section>
+    <section className="reveal">
       <h2 className="mb-1 text-xl font-bold">Delete this account</h2>
       <p className="mb-4 max-w-prose text-muted">
         Removes {label} ({getServer(account.server).name}) and its {wishes.length.toLocaleString("en")} saved entries
         from this browser. Your game account isn&apos;t affected.
       </p>
       {confirming ? (
-        <div className="flex flex-wrap gap-3">
+        <div className="enter flex flex-wrap gap-3">
           <button className="btn btn-danger" onClick={() => void deleteAccount(account.uid)}>
             Delete {label} permanently
           </button>

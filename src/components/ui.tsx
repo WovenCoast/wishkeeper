@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Outcome, Pull } from "@/lib/stats";
 import type { Item } from "@/lib/types";
+import { SlidingMark, type MarkPosition } from "./motion";
 
 /** The four-pointed star the game uses for wishes. */
 export function Star({ className, style }: { className?: string; style?: React.CSSProperties }) {
@@ -112,6 +113,7 @@ export function Tabs<T extends string>({
   value: T;
   onChange: (id: T) => void;
 }) {
+  const mark: MarkPosition = useRef(null);
   return (
     <div role="group" aria-label={label} className="flex w-fit max-w-full overflow-x-auto rounded bg-raised p-1">
       {options.map((o) => (
@@ -120,10 +122,11 @@ export function Tabs<T extends string>({
           type="button"
           aria-pressed={o.id === value}
           onClick={() => onChange(o.id)}
-          className={`min-h-9 rounded-sm px-2.5 font-medium sm:px-3 whitespace-nowrap ${
-            o.id === value ? "bg-surface text-fg" : "text-muted hover:text-fg"
+          className={`relative isolate min-h-9 px-2.5 font-medium whitespace-nowrap transition-colors sm:px-3 ${
+            o.id === value ? "text-fg" : "text-muted hover:text-fg"
           }`}
         >
+          {o.id === value && <SlidingMark positionRef={mark} className="inset-0 -z-10 rounded-sm bg-surface" />}
           {o.name}
         </button>
       ))}

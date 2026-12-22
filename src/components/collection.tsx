@@ -72,15 +72,15 @@ export function Collection() {
           No {rarity}★ {kind}s in your history yet.
         </p>
       ) : rarity === "5" ? (
-        <ul className="divide-y divide-line border-y border-line">
+        <ul key={kind} className="enter divide-y divide-line border-y border-line">
           {items.map((s) => (
             <FiveStarItem key={s.name} summary={s} />
           ))}
         </ul>
       ) : (
-        <ul className="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
+        <ul key={kind} className="enter grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((s) => (
-            <li key={s.name} className="flex items-center gap-3 border-b border-line py-3">
+            <li key={s.name} className="reveal flex items-center gap-3 border-b border-line py-3">
               <Portrait item={s.item} name={s.name} rarity={4} size={44} />
               <div className="min-w-0">
                 <p className="truncate font-semibold">{s.name}</p>
@@ -99,7 +99,7 @@ export function Collection() {
 
 function FiveStarItem({ summary }: { summary: ItemSummary }) {
   return (
-    <li className="grid gap-x-8 gap-y-3 py-4 md:grid-cols-[16rem_minmax(0,1fr)]">
+    <li className="reveal grid gap-x-8 gap-y-3 py-4 md:grid-cols-[16rem_minmax(0,1fr)]">
       <div className="flex items-center gap-3 self-start">
         <Portrait item={summary.item} name={summary.name} rarity={5} size={56} />
         <div>

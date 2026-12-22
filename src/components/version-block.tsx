@@ -66,7 +66,7 @@ function PhaseColumn({ phase, spend, mineOnly, now }: Props & { phase: Phase }) 
   const staggered = new Set(phase.banners.map((b) => b.start.wall + b.end.wall)).size > 1;
 
   return (
-    <li className="flex flex-col gap-3">
+    <li className="reveal flex flex-col gap-3">
       <div>
         <div className="mb-2 flex items-center" aria-hidden>
           <span className={`size-3 rounded-full ${running ? "bg-mark" : "border-2 border-mark"}`} />
