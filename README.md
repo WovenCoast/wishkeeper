@@ -13,6 +13,14 @@ npm run build && npm start
 
 It needs a host that runs Next.js route handlers, because a static export can't serve the API routes. There is no database and there are no environment variables.
 
+### Docker
+
+`compose.yaml` builds the app and joins it to an existing Docker network named `cloudflare`. No port is published on the host, so point the tunnel's public hostname at `http://wishkeeper:3000`.
+
+```
+docker compose up -d --build
+```
+
 ## How wishes get in
 
 - **Link.** HoYoverse only returns wish history to a private link the game creates, so a UID isn't enough. The player pastes that link and the browser pages through `/api/wishes`, which relays each request because HoYoverse blocks calls from other sites. The key is sent in the request body and never stored. `public/wish-link.ps1` is an optional script players can run to find their link on Windows.
