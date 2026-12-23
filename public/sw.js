@@ -2,7 +2,7 @@
 const CACHE = "wishkeeper-v1";
 const ICONS = "wishkeeper-icons-v2";
 const PAGES = ["/", "/characters", "/history", "/banners", "/profile", "/settings", "/add"];
-const ICON_HOSTS = ["gi.yatta.moe"];
+const ICON_HOSTS = ["gi.yatta.moe", "enka.network"];
 
 async function cachePage(cache, path) {
   const res = await fetch(path);

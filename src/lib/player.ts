@@ -7,6 +7,8 @@ export interface PlayerProfile {
   signature: string;
   /** Asset name of the equipped namecard's art. */
   nameCard?: string;
+  /** Asset name of the profile picture. */
+  picture?: string;
   level?: number;
   worldLevel?: number;
   achievements?: number;
@@ -204,6 +206,22 @@ export interface ArtifactSet {
 export interface PlayerNames {
   artifactSets: Record<string, ArtifactSet>;
   nameCards: Record<string, string>;
+  pictures: ProfilePictures;
+}
+
+/** Profile picture icons, by picture id and by the character or outfit that unlocks each one. */
+export interface ProfilePictures {
+  byId: Record<string, string>;
+  byCharacter: Record<string, string>;
+  byCostume: Record<string, string>;
+}
+
+/** Players who haven't changed their picture in years still have it saved as a character or outfit. */
+function findPicture(chosen: unknown, pictures: ProfilePictures): string | undefined {
+  const { id, avatarId, costumeId } = (chosen ?? {}) as { id?: number; avatarId?: number; costumeId?: number };
+  return (
+    pictures.byId[String(id)] || pictures.byCostume[String(costumeId)] || pictures.byCharacter[String(avatarId)] || undefined
+  );
 }
 
 export function toProfile(uid: string, data: EnkaResponse, names: PlayerNames, now: number): PlayerProfile {
@@ -220,6 +238,7 @@ export function toProfile(uid: string, data: EnkaResponse, names: PlayerNames, n
     nickname: String(info.nickname ?? ""),
     signature: String(info.signature ?? ""),
     nameCard: names.nameCards[String(info.nameCardId)],
+    picture: findPicture(info.profilePicture, names.pictures),
     level: get("level"),
     worldLevel: get("worldLevel"),
     achievements: get("finishAchievementNum"),

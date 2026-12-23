@@ -1,11 +1,12 @@
 import { cacheLife } from "next/cache";
 import seed from "@/data/catalog-seed.json";
 import { mergeCalendar, normaliseBanners, normaliseItems, type CalendarBanner } from "./catalog";
-import type { ArtifactSet } from "./player";
+import type { ArtifactSet, ProfilePictures } from "./player";
 import type { Banner, Catalog, Item, NameCard } from "./types";
 
 const ITEMS_URL = "https://gi.yatta.moe/api/v2/en";
-const BANNERS_URL = "https://raw.githubusercontent.com/DGP-Studio/Snap.Metadata/main/Genshin/EN/GachaEvent.json";
+const METADATA_URL = "https://raw.githubusercontent.com/DGP-Studio/Snap.Metadata/main/Genshin/EN";
+const BANNERS_URL = `${METADATA_URL}/GachaEvent.json`;
 const CALENDAR_URL = "https://api.ennead.cc/mihoyo/genshin/calendar";
 
 const SEED = seed as Catalog;
@@ -65,6 +66,21 @@ export async function getNameCards(): Promise<NameCard[]> {
     icon,
     card: `${icon.replace("Icon", "Pic")}_P`,
   }));
+}
+
+export async function getProfilePictures(): Promise<ProfilePictures> {
+  "use cache";
+  cacheLife("hours");
+  const pictures: { Id: number; Icon: string; UnlockType: number; UnlockParameter: number }[] = await getJson(
+    `${METADATA_URL}/ProfilePicture.json`,
+  );
+  const unlockedBy = (type: number) =>
+    Object.fromEntries(pictures.flatMap((p) => (p.UnlockType === type ? [[p.UnlockParameter, p.Icon]] : [])));
+  return {
+    byId: Object.fromEntries(pictures.map((p) => [p.Id, p.Icon])),
+    byCharacter: unlockedBy(2),
+    byCostume: unlockedBy(3),
+  };
 }
 
 /** Each source fails on its own, so one outage never takes down the rest of the catalogue. */

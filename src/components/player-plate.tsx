@@ -15,7 +15,7 @@ export function nameCardUrl(card: string): string {
   return iconUrl(`namecard/${card}`);
 }
 
-/** The character that represents an account: its best build, or the last 5★ character it pulled. */
+/** The character that stands in for an account without a profile picture: its best build, or the last 5★ character it pulled. */
 function useFace(account: Account): { item?: Item; caption?: string } {
   const { players, index, stats, account: active } = useTrackerState();
   const saved = players.profiles.get(account.uid);
@@ -34,15 +34,29 @@ function useFace(account: Account): { item?: Item; caption?: string } {
 }
 
 function Avatar({ account, size }: { account: Account; size: number }) {
+  const { players } = useTrackerState();
   const { item } = useFace(account);
+  const [failed, setFailed] = useState<string>();
+  const picture = players.profiles.get(account.uid)?.profile.picture;
+  const own = picture !== failed ? picture : undefined;
   return (
     <span
       className={`grid shrink-0 place-items-center overflow-hidden rounded-full border-2 border-mark ${
-        item?.rarity === 4 ? "bg-four" : "bg-five"
+        !own && item?.rarity === 4 ? "bg-four" : "bg-five"
       }`}
       style={{ width: size, height: size }}
     >
-      {item ? (
+      {own ? (
+        // eslint-disable-next-line @next/next/no-img-element -- small remote icon, already sized
+        <img
+          key={own}
+          src={`https://enka.network/ui/${own}.png`}
+          alt=""
+          width={size}
+          height={size}
+          onError={() => setFailed(own)}
+        />
+      ) : item ? (
         // eslint-disable-next-line @next/next/no-img-element -- small remote icon, already sized
         <img key={item.icon} src={iconUrl(item.icon)} alt="" width={size} height={size} />
       ) : (

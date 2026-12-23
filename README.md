@@ -35,6 +35,7 @@ docker compose up -d --build
 | --- | --- |
 | Characters, weapons, icons | [Project Amber](https://gi.yatta.moe) |
 | Banner history | [Snap.Metadata](https://github.com/DGP-Studio/Snap.Metadata) |
+| Profile picture names | [Snap.Metadata](https://github.com/DGP-Studio/Snap.Metadata), with the images from Enka.Network |
 | Current banners, as a backup | [ennead.cc](https://api.ennead.cc) |
 | Player profiles | [Enka.Network](https://enka.network), with namecards and artifact sets from Project Amber |
 

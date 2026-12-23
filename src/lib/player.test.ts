@@ -36,9 +36,24 @@ const names = {
     "15002": { name: "Not worn", effects: [] },
   },
   nameCards: { "210005": "UI_NameCardPic_Diluc_P" },
+  pictures: {
+    byId: { "1600": "Diluc", "1601": "DilucOutfit", "900004": "" },
+    byCharacter: { "10000016": "Diluc" },
+    byCostume: { "201601": "DilucOutfit" },
+  },
 };
 
 describe("player profiles", () => {
+  it("finds the profile picture in both ways it can be saved", () => {
+    const picture = (profilePicture?: object) => toProfile("1", { playerInfo: { profilePicture } }, names, 5).picture;
+    expect(picture({ id: 1601 })).toBe("DilucOutfit");
+    expect(picture({ avatarId: 10000016 })).toBe("Diluc");
+    expect(picture({ avatarId: 10000016, costumeId: 201601 })).toBe("DilucOutfit");
+    // Custom pictures have no icon.
+    expect(picture({ id: 900004 })).toBeUndefined();
+    expect(picture()).toBeUndefined();
+  });
+
   it("reads builds, artifacts and crit value", () => {
     const profile = toProfile(
       "600000001",
