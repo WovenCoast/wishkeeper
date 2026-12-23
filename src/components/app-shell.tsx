@@ -7,6 +7,7 @@ import { BottomBar } from "./bottom-bar";
 import { usePageTransition } from "./motion";
 import { Onboarding } from "./onboarding";
 import { SiteHeader } from "./site-header";
+import { useSync } from "./sync-provider";
 import { useTrackerState } from "./tracker";
 
 function useServiceWorker() {
@@ -17,10 +18,15 @@ function useServiceWorker() {
   }, []);
 }
 
+/** Pages that work before this browser has a game account, so a new device can sign in and fetch them. */
+const OPEN_PAGES = ["/sync", "/reset-password"];
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   useServiceWorker();
   const { account, stats, index, players, catalogError, refreshCatalog } = useTrackerState();
-  const page = usePageTransition(usePathname());
+  const { user } = useSync();
+  const pathname = usePathname();
+  const page = usePageTransition(pathname);
   const card = account && (account.background ?? players.profiles.get(account.uid)?.profile.nameCard);
 
   return (
@@ -29,7 +35,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <SiteHeader account={account} />
 
       <main ref={page} className="shell mx-auto w-full max-w-6xl flex-1 py-6">
-        {account === null ? (
+        {OPEN_PAGES.includes(pathname) ? (
+          children
+        ) : account === null ? (
           <Onboarding />
         ) : stats ? (
           children
@@ -49,7 +57,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <footer className={`shell mx-auto w-full max-w-6xl text-sm text-muted ${account ? "max-md:pb-26" : ""}`}>
         <p className="border-t border-line py-6">
-          Fan-made and not affiliated with HoYoverse. Your wish history is stored in this browser. Item data from{" "}
+          Fan-made and not affiliated with HoYoverse. Your wish history is stored in this browser
+          {user ? " and your synced copy" : ""}. Item data from{" "}
           <a className="underline" href="https://gi.yatta.moe">
             Project Amber
           </a>

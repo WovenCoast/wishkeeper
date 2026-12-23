@@ -4,8 +4,16 @@ import type { PlayerProfile } from "./player";
 import { poolOf } from "./pools";
 import type { Account, Catalog, Pool, Wish } from "./types";
 
+/** How a record looked when it was last synced, to tell later what changed on this device. */
+interface SyncedMark {
+  id: string;
+  hash: string;
+  rev: number;
+}
+
 interface Setting {
-  key: "activeUid";
+  /** Syncing browsers also remember whose history this is and the newest revision they've seen. */
+  key: "activeUid" | "syncOwner" | "syncCursor";
   value: string;
 }
 
@@ -28,6 +36,7 @@ export const db = new Dexie("wishkeeper") as Dexie & {
   settings: EntityTable<Setting, "key">;
   cache: EntityTable<CachedCatalog, "key">;
   profiles: EntityTable<CachedProfile, "uid">;
+  synced: EntityTable<SyncedMark, "id">;
 };
 
 db.version(1).stores({
@@ -37,6 +46,8 @@ db.version(1).stores({
   cache: "key",
   profiles: "uid",
 });
+
+db.version(2).stores({ synced: "id" });
 
 /** Ids for typed-in entries, which have no record id from HoYoverse. */
 export function newManualId(): string {

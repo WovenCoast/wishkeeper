@@ -1,7 +1,7 @@
 // Keeps the site usable offline. Wishes live in IndexedDB; this only caches pages, code and icons.
 const CACHE = "wishkeeper-v1";
 const ICONS = "wishkeeper-icons-v2";
-const PAGES = ["/", "/characters", "/history", "/banners", "/profile", "/settings", "/add"];
+const PAGES = ["/", "/characters", "/history", "/banners", "/profile", "/settings", "/add", "/sync"];
 const ICON_HOSTS = ["gi.yatta.moe", "enka.network"];
 
 async function cachePage(cache, path) {
@@ -60,6 +60,8 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
 
   if (url.origin === location.origin) {
+    // Sign-in links and Google's reply are pages too, but must always reach the server.
+    if (url.pathname.startsWith("/api/")) return;
     if (url.pathname.startsWith("/_next/static/")) event.respondWith(cacheFirst(request, CACHE));
     else if (url.pathname === "/_next/image") event.respondWith(cacheFirst(request, ICONS));
     else if (request.mode === "navigate") event.respondWith(pageFromNetwork(request, url.pathname));

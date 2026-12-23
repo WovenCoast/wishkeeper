@@ -7,6 +7,12 @@ services:
     # No host port. Only containers on the cloudflare network can reach it, at http://wishkeeper:3000.
     expose:
       - "3000"
+    # Optional. Without it the site runs the same, just without sync. See .env.example.
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - data:/data
     networks:
       - cloudflare
     healthcheck:
@@ -19,3 +25,7 @@ services:
 networks:
   cloudflare:
     external: true
+
+# Logins and synced histories. Back this up.
+volumes:
+  data:

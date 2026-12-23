@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { createBackup, db, deleteAccount, restoreBackup } from "@/lib/db";
 import { POOLS } from "@/lib/pools";
@@ -8,7 +9,9 @@ import type { Pool, StartingPoint } from "@/lib/types";
 import { toUigf } from "@/lib/uigf";
 import { AccountForm } from "./account-form";
 import { BackgroundPicker } from "./background-picker";
-import { useTracker } from "./tracker";
+import { statusText } from "./sync-page";
+import { useSync } from "./sync-provider";
+import { useNow, useTracker } from "./tracker";
 import { ErrorNote, PageTitle } from "./ui";
 
 function download(name: string, data: unknown) {
@@ -28,6 +31,7 @@ export function Settings() {
       <div className="space-y-12">
         <StartingPoints key={account.uid} />
         <BackgroundPicker key={`background-${account.uid}`} />
+        <SyncSection />
         <Data />
         <GameData />
         <section id="add-account" className="reveal">
@@ -102,10 +106,30 @@ function StartingPoints() {
   );
 }
 
+function SyncSection() {
+  const { options, user, status, syncedAt } = useSync();
+  const now = useNow();
+  if (!options) return null;
+  return (
+    <section className="reveal">
+      <h2 className="mb-1 text-xl font-bold">Sync</h2>
+      <p className="mb-4 max-w-prose text-muted">
+        {user || status === "expired"
+          ? `${statusText(status, syncedAt, now)}.`
+          : "Sign in to keep the same wishes on all your devices. It's optional, and the site works the same without it."}
+      </p>
+      <Link href="/sync" className="btn">
+        {user ? "Manage sync" : "Set up sync"}
+      </Link>
+    </section>
+  );
+}
+
 function Data() {
   const { account, wishes } = useTracker();
   const [message, setMessage] = useState<string>();
   const [error, setError] = useState<string>();
+  const { user } = useSync();
   const typed = wishes.filter((w) => w.source === "manual").length;
 
   async function restore(file: File | undefined) {
@@ -121,11 +145,12 @@ function Data() {
   }
 
   return (
-    <section className="reveal">
+    <section id="data" className="reveal">
       <h2 className="mb-1 text-xl font-bold">Your data</h2>
       <p className="mb-4 max-w-prose text-muted">
-        Everything is stored in this browser. Clearing site data deletes it, so keep a backup. Use the same file to move
-        to another device.
+        {user
+          ? "Everything is stored in this browser and in your synced copy. A backup file protects you from deleting something by mistake."
+          : "Everything is stored in this browser. Clearing site data deletes it, so keep a backup. Use the same file to move to another device."}
       </p>
       <div className="flex flex-wrap gap-3">
         <button
@@ -205,6 +230,7 @@ function GameData() {
 
 function DeleteAccount() {
   const { account, wishes } = useTracker();
+  const { user } = useSync();
   const [confirming, setConfirming] = useState(false);
   const label = account.nickname || account.uid;
 
@@ -213,7 +239,7 @@ function DeleteAccount() {
       <h2 className="mb-1 text-xl font-bold">Delete this account</h2>
       <p className="mb-4 max-w-prose text-muted">
         Removes {label} ({getServer(account.server).name}) and its {wishes.length.toLocaleString("en")} saved entries
-        from this browser. Your game account isn&apos;t affected.
+        {user ? " from every device you sync" : " from this browser"}. Your game account isn&apos;t affected.
       </p>
       {confirming ? (
         <div className="enter flex flex-wrap gap-3">

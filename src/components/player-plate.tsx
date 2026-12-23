@@ -8,6 +8,7 @@ import { bestBuild, totalCritValue } from "@/lib/player";
 import { getServer } from "@/lib/servers";
 import type { Account, Item } from "@/lib/types";
 import { Presence } from "./motion";
+import { useSync } from "./sync-provider";
 import { useTrackerState } from "./tracker";
 import { iconUrl, Star } from "./ui";
 
@@ -69,6 +70,7 @@ function Avatar({ account, size }: { account: Account; size: number }) {
 /** Shows who's playing in the header, and opens into a player card with the account list. */
 export function PlayerPlate({ account }: { account: Account }) {
   const { accounts, players } = useTrackerState();
+  const { options, status } = useSync();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -181,8 +183,17 @@ export function PlayerPlate({ account }: { account: Account }) {
           <Link href="/settings" className="btn" onClick={() => setOpen(false)}>
             Settings
           </Link>
-          <Link href="/settings#add-account" className="btn col-span-2" onClick={() => setOpen(false)}>
-            Add another account
+          {options && (
+            <Link href="/sync" className="btn" onClick={() => setOpen(false)}>
+              {status === "expired" || status === "choose" || status === "error" ? "Sync needs you" : "Sync"}
+            </Link>
+          )}
+          <Link
+            href="/settings#add-account"
+            className={`btn ${options ? "" : "col-span-2"}`}
+            onClick={() => setOpen(false)}
+          >
+            Add account
           </Link>
         </div>
       </Presence>

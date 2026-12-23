@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Alegreya_Sans, Hanken_Grotesk } from "next/font/google";
 import { AppShell } from "@/components/app-shell";
+import { SyncProvider } from "@/components/sync-provider";
 import { TrackerProvider } from "@/components/tracker";
 import "./globals.css";
 
@@ -26,7 +27,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${heading.variable} ${body.variable} antialiased`}>
       <body className="min-h-dvh font-sans text-[15px] leading-normal">
         <TrackerProvider>
-          <AppShell>{children}</AppShell>
+          <SyncProvider>
+            <AppShell>{children}</AppShell>
+          </SyncProvider>
         </TrackerProvider>
       </body>
     </html>

@@ -1,6 +1,6 @@
 # Wishkeeper
 
-A Genshin Impact wish tracker. It shows the pity behind every 5★, how your 50/50s went, and what you spent on each banner. Wish history is stored in the visitor's browser (IndexedDB), and the site keeps working offline after the first visit.
+A Genshin Impact wish tracker. It shows the pity behind every 5★, how your 50/50s went, and what you spent on each banner. Wish history is stored in the visitor's browser (IndexedDB), and the site keeps working offline after the first visit. Visitors can sign in to sync it between devices.
 
 ## Run it
 
@@ -11,7 +11,7 @@ npm test
 npm run build && npm start
 ```
 
-It needs a host that runs Next.js route handlers, because a static export can't serve the API routes. There is no database and there are no environment variables.
+It needs a host that runs Next.js route handlers, because a static export can't serve the API routes. Nothing has to be configured. Sync is optional and stays hidden until it's set up.
 
 ### Docker
 
@@ -20,6 +20,22 @@ It needs a host that runs Next.js route handlers, because a static export can't 
 ```
 docker compose up -d --build
 ```
+
+### Sync
+
+Copy `.env.example` to `.env` and fill in the site's address, a secret, and Google and/or SMTP settings. The file explains each one. Then restart the container.
+
+Logins and synced histories are two SQLite files in `DATABASE_DIR` (`/data` in Docker, on the `data` volume, and `./data` elsewhere). Back up that volume. It has to be a real disk, so hosts without one, such as Vercel, can't offer sync. Run one copy of the server at a time.
+
+`npm run dev` has sync turned on without any settings, and prints the links from emails in the terminal instead of sending them.
+
+## How sync works
+
+- The browser's own database stays the one the site reads from. `src/lib/sync.ts` remembers how each record looked when it was last synced, so it can tell what changed here from what changed elsewhere.
+- The server (`src/server/sync-store.ts`) numbers every change per user, and a device asks for everything after the last number it saw.
+- If two devices touch the same record, an edit wins over a deletion, and otherwise the last one to sync wins.
+- Someone signing in on a browser that already has wishes is asked whether to combine or replace them, so histories never mix by accident.
+- Accounts are handled by [Better Auth](https://www.better-auth.com). Emails have to be confirmed before anything syncs.
 
 ## How wishes get in
 

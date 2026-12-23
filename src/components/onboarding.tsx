@@ -1,16 +1,19 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { addAccount, restoreBackup } from "@/lib/db";
 import { sampleAccount, sampleWishes } from "@/lib/sample";
 import { AccountForm } from "./account-form";
+import { useSync } from "./sync-provider";
 import { useTrackerState } from "./tracker";
 import { ErrorNote, outcomeFill } from "./ui";
 
 export function Onboarding() {
   const router = useRouter();
   const { index } = useTrackerState();
+  const { options } = useSync();
   const [error, setError] = useState<string>();
 
   async function openSample() {
@@ -41,12 +44,17 @@ export function Onboarding() {
       </div>
       <div className="panel p-5 sm:p-7">
         <h2 className="mb-1 text-2xl font-bold">Add your account</h2>
-        <p className="mb-5 text-muted">No sign-in. Your history is saved in this browser, not on a server.</p>
+        <p className="mb-5 text-muted">No sign-in needed. Your history is saved in this browser.</p>
         <AccountForm onAdded={() => router.push("/add")} />
         <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line pt-5">
           <button className="font-medium underline" disabled={!index} onClick={() => void openSample()}>
             Try it with sample data
           </button>
+          {options && (
+            <Link href="/sync" className="font-medium underline">
+              Sign in to synced wishes
+            </Link>
+          )}
           <label className="cursor-pointer font-medium underline focus-within:outline-2 focus-within:outline-accent">
             Restore a backup
             <input
@@ -83,7 +91,10 @@ function ExamplePulls() {
               </span>
             </div>
             <div className="h-2.5 bg-raised">
-              <div className={`h-full rounded-r ${outcomeFill(e.outcome)}`} style={{ width: `${(e.pity / 90) * 100}%` }} />
+              <div
+                className={`h-full rounded-r ${outcomeFill(e.outcome)}`}
+                style={{ width: `${(e.pity / 90) * 100}%` }}
+              />
             </div>
           </li>
         ))}

@@ -12,7 +12,7 @@ const EASE_OUT = "cubic-bezier(0.2, 0.8, 0.2, 1)";
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Pages from left to right, as the menus list them. */
-const PAGE_ORDER = ["/", "/characters", "/add", "/history", "/banners", "/profile", "/settings"];
+const PAGE_ORDER = ["/", "/characters", "/add", "/history", "/banners", "/profile", "/settings", "/sync"];
 
 /** Slides each new page in from the side its menu item is on. */
 export function usePageTransition(pathname: string): RefObject<HTMLElement | null> {

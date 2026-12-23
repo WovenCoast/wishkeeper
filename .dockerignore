@@ -3,6 +3,7 @@
 node_modules
 coverage
 .env*
+data
 *.tsbuildinfo
 next-env.d.ts
 Dockerfile
