@@ -18,13 +18,13 @@ import { Fragment, useState } from "react";
 import { bannerForWish, bannerTitle, versionAt } from "@/lib/catalog";
 import { db, newManualId } from "@/lib/db";
 import { pageAfter } from "@/lib/history-pages";
-import { BANNER_NAMES, POOLS, poolOf } from "@/lib/pools";
+import { BANNER_NAMES, getPool, POOLS, poolOf } from "@/lib/pools";
 import { moveEntry, retimeEntry, setDuds, toSlots, type Changes, type Slot } from "@/lib/reorder";
 import { computeStats, sortWishes, type Pull } from "@/lib/stats";
 import { formatDate, momentToMs, wallToMs } from "@/lib/time";
 import type { Item, Pool, Wish } from "@/lib/types";
 import { useTracker } from "./tracker";
-import { ErrorNote, PageDivider, Portrait, Tabs } from "./ui";
+import { ErrorNote, OutcomeTag, PageDivider, Portrait, Tabs } from "./ui";
 import { WishEditor } from "./wish-editor";
 
 /** 4★s and 5★s shown before "Show more". */
@@ -442,12 +442,17 @@ function Row({
       </button>
       <Portrait item={item} name={wish.name} rarity={wish.rarity} size={36} />
       <div className="min-w-0 flex-1">
-        <span className="font-semibold">{wish.name}</span>
-        {fivePity && (
-          <span className="tabular-nums">
-            {wish.rarity === 4 ? ` at 5★ pity ${fivePity}` : ` at pity ${fivePity}`}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span>
+            <span className="font-semibold">{wish.name}</span>
+            {fivePity && (
+              <span className="tabular-nums">
+                {wish.rarity === 4 ? ` at 5★ pity ${fivePity}` : ` at pity ${fivePity}`}
+              </span>
+            )}
           </span>
-        )}
+          {pull && <OutcomeTag outcome={pull.outcome} roll={getPool(poolOf(wish.type)).roll} />}
+        </div>
         <div className="text-sm text-muted">
           {BANNER_NAMES[wish.type]}
           {bannerLabel && `, ${bannerLabel}`}, <EditableTime wish={wish} tz={tz} onSave={onRetime} />

@@ -5,7 +5,6 @@ import { bannerForWish, bannerKey, bannerTitle, findItem } from "@/lib/catalog";
 import { db } from "@/lib/db";
 import { BANNER_NAMES, getPool, poolOf } from "@/lib/pools";
 import { timeInMinute, undatedTime } from "@/lib/reorder";
-import { VERSION_5_0_MS } from "@/lib/stats";
 import { formatDate, momentToMs, msToWall, wallToMs } from "@/lib/time";
 import type { Banner, BannerType, FiveStarResult, Rarity, Wish } from "@/lib/types";
 import { ItemSelect } from "./item-select";
@@ -50,13 +49,6 @@ export function WishEditor({ wish, onClose }: { wish: Wish; onClose: () => void 
   const dateOptional = Boolean(banner) || type === "100";
   const limits = banner ? range(banner) : { from: "2020-09-28T00:00", to: toInput(now, tz) };
   const featured = banner ? [...banner.five, ...banner.four] : [];
-
-  const targetMs = time
-    ? wallToMs(time, tz)
-    : banner
-      ? momentToMs(banner.start, tz)
-      : wallToMs(wish.time, tz);
-  const canRadiance = pool.id === "character" && targetMs >= VERSION_5_0_MS;
 
   function changeType(next: BannerType) {
     setType(next);
@@ -134,7 +126,9 @@ export function WishEditor({ wish, onClose }: { wish: Wish; onClose: () => void 
     }
 
     const nextResult: FiveStarResult | undefined =
-      rarity === 5 && pool.roll && result !== "auto" && (result !== "radiance" || canRadiance) ? result : undefined;
+      rarity === 5 && pool.roll && result !== "auto" && (result !== "radiance" || pool.id === "character")
+        ? result
+        : undefined;
 
     const updated: Wish = {
       ...wish,
@@ -254,7 +248,7 @@ export function WishEditor({ wish, onClose }: { wish: Wish; onClose: () => void 
                 {pool.id === "weapon" ? "Lost (off-banner / wrong weapon)" : `Lost ${pool.roll}`}
               </option>
               <option value="guaranteed">Guaranteed</option>
-              {canRadiance && <option value="radiance">Capturing Radiance</option>}
+              {pool.id === "character" && <option value="radiance">Capturing Radiance</option>}
             </select>
           </Field>
         )}
