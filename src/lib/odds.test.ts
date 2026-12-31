@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   chanceFraction,
   chanceWithin,
+  chosenWeaponChanceWithin,
   expectedEarlyRate,
   expectedRemaining,
   featuredChanceWithin,
@@ -45,6 +46,16 @@ describe("odds", () => {
     expect(featuredChanceWithin(10, 40, true, "character")).toBeCloseTo(chanceWithin(10, 40, "character"));
     expect(featuredChanceWithin(1, 89, false, "character")).toBeCloseTo(0.5);
     expect(featuredChanceWithin(180, 0, false, "character")).toBeCloseTo(1);
+    expect(featuredChanceWithin(10, 40, false, "character", { radiance: 3 })).toBeCloseTo(
+      chanceWithin(10, 40, "character"),
+    );
+    expect(featuredChanceWithin(1, 89, false, "character", { radiance: 2 })).toBeCloseTo(0.55);
+    expect(chosenWeaponChanceWithin(1, 79, false, 0, 1)).toBeCloseTo(0.375);
+    expect(chosenWeaponChanceWithin(1, 79, true, 0, 1)).toBeCloseTo(0.5);
+    expect(chosenWeaponChanceWithin(1, 79, false, 1, 1)).toBeCloseTo(1);
+    expect(chosenWeaponChanceWithin(160, 0, false, 0, 1)).toBeCloseTo(1);
+    expect(chosenWeaponChanceWithin(160, 0, false, 0, 2)).toBeLessThan(1);
+    expect(chosenWeaponChanceWithin(240, 0, false, 0, 2)).toBeCloseTo(1);
     expect(expectedEarlyRate("character")).toBeCloseTo(0.3555, 3);
     expect(expectedEarlyRate("beginner")).toBeUndefined();
   });

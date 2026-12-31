@@ -1,7 +1,19 @@
-import { bannersAt, findItem, type CatalogIndex } from "./catalog";
+import { bannerKey, bannersAt, findItem, type CatalogIndex } from "./catalog";
 import { getPool, poolOf, POOLS } from "./pools";
-import { wallToMs } from "./time";
+import { momentToMs, wallToMs } from "./time";
 import type { Account, Banner, FiveStarResult, Item, Pool, Wish } from "./types";
+
+/** Version 2.0 global launch (UTC+8): Weapon Epitomized Path added (2 Fate Points). */
+export const VERSION_2_0_MS = wallToMs("2021-07-21 06:00:00", 8);
+/** Version 5.0 global launch (UTC+8): Capturing Radiance added; Epitomized Path reduced from 2 to 1 Fate Point. */
+export const VERSION_5_0_MS = wallToMs("2024-08-28 06:00:00", 8);
+
+/** Maximum Epitomized Path Fate Points on the Weapon Event Wish at a given UTC timestamp. */
+export function weaponMaxFatePoints(ms: number): number {
+  if (ms >= VERSION_5_0_MS) return 1;
+  if (ms >= VERSION_2_0_MS) return 2;
+  return 0;
+}
 
 /** "unknown": the pull was featured, but we can't tell whether it was a win or a guarantee. */
 export type Outcome = FiveStarResult | "unknown" | "none";
@@ -36,14 +48,19 @@ export interface PoolStats {
   guaranteed?: boolean;
   won: number;
   lost: number;
+  radianceCount: number;
   winRate?: number;
   averagePity?: number;
   averageFeaturedPity?: number;
   averagePity4?: number;
   longestWinStreak: number;
   longestLossStreak: number;
-  /** Active consecutive 50/50 losses (ignoring guarantees), useful for Capturing Radiance. */
+  /** Active consecutive 50/50 losses (ignoring guarantees). */
   currentLossStreak: number;
+  /** Character banner Capturing Radiance counter (0–3, since v5.0). Starts at 1; 3 guarantees featured on next 50/50. */
+  radiance?: number;
+  /** Weapon banner Epitomized Path Fate Points on the banner of the latest 5★ (valid only until `endMs`). */
+  weaponBannerFate?: { endMs: number; points: number; max: number };
   /** Pulls since the last 5★ character / weapon in this pool. */
   sinceCharacter5: number;
   sinceWeapon5: number;
@@ -98,6 +115,13 @@ function computePool(pool: Pool, wishes: Wish[], account: Account, index: Catalo
   let start4Known = false;
   let sinceCharacter5 = 0;
   let sinceWeapon5 = 0;
+  // Capturing Radiance (Character banner, since v5.0) starts at 1, bounded 0..3.
+  let radiance = 1;
+  // Weapon banner Epitomized Path Fate Points reset whenever the banner changes.
+  let weaponBannerKey: string | undefined;
+  let weaponBannerEndMs = 0;
+  let fatePoints = 0;
+  let fateMax = 0;
   const fives: Pull[] = [];
   const fours: Pull[] = [];
 
@@ -169,11 +193,45 @@ function computePool(pool: Pool, wishes: Wish[], account: Account, index: Catalo
 
     let outcome: Outcome = "none";
     if (hasRoll) {
-      if (wish.result) outcome = wish.result;
-      else if (!isFeatured(wish, item, banners, index, tz)) outcome = "lost";
-      else if (guaranteed === undefined) outcome = "unknown";
-      else outcome = guaranteed ? "guaranteed" : "won";
-      guaranteed = outcome === "lost";
+      const ms = wallToMs(wish.time, tz);
+      const featured = isFeatured(wish, item, banners, index, tz);
+      if (pool === "weapon") {
+        const activeBanner = bannersAt(banners, ms, tz)[0];
+        const key = activeBanner ? bannerKey(activeBanner) : undefined;
+        if (key !== weaponBannerKey) {
+          weaponBannerKey = key;
+          weaponBannerEndMs = activeBanner ? momentToMs(activeBanner.end, tz) : 0;
+          fatePoints = 0;
+          fateMax = weaponMaxFatePoints(ms);
+        }
+        if (wish.result) outcome = wish.result;
+        else if (!featured) outcome = "lost";
+        else if (fateMax > 0 && fatePoints >= fateMax) outcome = "guaranteed";
+        else if (guaranteed === undefined) outcome = "unknown";
+        else outcome = guaranteed ? "guaranteed" : "won";
+
+        // 75/25 featured-pool guarantee only triggers on an off-banner weapon and carries across banners.
+        guaranteed = !featured;
+        if (fateMax > 0) {
+          if (outcome === "lost") fatePoints = Math.min(fateMax, fatePoints + 1);
+          else if (outcome === "won" || outcome === "guaranteed") fatePoints = 0;
+        }
+      } else {
+        const post50 = pool === "character" && ms >= VERSION_5_0_MS;
+        if (wish.result) outcome = wish.result;
+        else if (!featured) outcome = "lost";
+        else if (guaranteed === undefined) outcome = "unknown";
+        else if (guaranteed) outcome = "guaranteed";
+        else if (post50 && radiance >= 3) outcome = "radiance";
+        else outcome = "won";
+
+        guaranteed = outcome === "lost";
+        if (post50) {
+          if (outcome === "lost") radiance = Math.min(3, radiance + 1);
+          else if (outcome === "won") radiance = Math.max(0, radiance - 1);
+          else if (outcome === "radiance") radiance = 1;
+        }
+      }
     }
 
     const atLeast = !startKnown && wish.pity === undefined;
@@ -188,6 +246,7 @@ function computePool(pool: Pool, wishes: Wish[], account: Account, index: Catalo
 
   let won = 0;
   let lost = 0;
+  let radianceCount = 0;
   let streak = 0;
   let longestWinStreak = 0;
   let longestLossStreak = 0;
@@ -197,8 +256,9 @@ function computePool(pool: Pool, wishes: Wish[], account: Account, index: Catalo
   let cycle = 0;
   for (const pull of fives) {
     const { outcome } = pull;
-    if (outcome === "won") {
+    if (outcome === "won" || outcome === "radiance") {
       won++;
+      if (outcome === "radiance") radianceCount++;
       streak = streak > 0 ? streak + 1 : 1;
       longestWinStreak = Math.max(longestWinStreak, streak);
       currentLossStreak = 0;
@@ -216,7 +276,7 @@ function computePool(pool: Pool, wishes: Wish[], account: Account, index: Catalo
       if (outcome === "lost") {
         if (cycleKnown && exact) cycle += pull.pity!;
         else cycleKnown = false;
-      } else if (outcome === "won" || outcome === "guaranteed") {
+      } else if (outcome === "won" || outcome === "guaranteed" || outcome === "radiance") {
         if (cycleKnown && exact) featuredCosts.push(cycle + pull.pity!);
         cycle = 0;
         cycleKnown = true;
@@ -238,6 +298,7 @@ function computePool(pool: Pool, wishes: Wish[], account: Account, index: Catalo
     guaranteed: hasRoll ? guaranteed : undefined,
     won,
     lost,
+    radianceCount,
     winRate: won + lost > 0 ? won / (won + lost) : undefined,
     averagePity: mean(exactPities(fives)),
     averageFeaturedPity: mean(featuredCosts),
@@ -245,6 +306,9 @@ function computePool(pool: Pool, wishes: Wish[], account: Account, index: Catalo
     longestWinStreak,
     longestLossStreak,
     currentLossStreak,
+    radiance: pool === "character" ? radiance : undefined,
+    weaponBannerFate:
+      pool === "weapon" && weaponBannerEndMs > 0 ? { endMs: weaponBannerEndMs, points: fatePoints, max: fateMax } : undefined,
     sinceCharacter5,
     sinceWeapon5,
   };

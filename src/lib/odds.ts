@@ -37,10 +37,18 @@ export function expectedRemaining(pity: number, pool: Pool): number {
 }
 
 /** Chance of getting at least one featured 5★ within `pulls` pulls. */
-export function featuredChanceWithin(pulls: number, pity: number, guaranteed: boolean, pool: Pool): number {
+export function featuredChanceWithin(
+  pulls: number,
+  pity: number,
+  guaranteed: boolean,
+  pool: Pool,
+  options?: { radiance?: number; fatePoints?: number },
+): number {
   if (pulls <= 0) return 0;
   if (guaranteed) return chanceWithin(pulls, pity, pool);
-  const win = pool === "weapon" ? 0.75 : 0.5;
+  if (pool === "character" && (options?.radiance ?? 0) >= 3) return chanceWithin(pulls, pity, pool);
+  if (pool === "weapon" && (options?.fatePoints ?? 0) >= 1) return chanceWithin(pulls, pity, pool);
+  const win = pool === "weapon" ? 0.75 : pool === "character" && options?.radiance === 2 ? 0.55 : 0.5;
   const fromZero = [0];
   let miss = 1;
   for (let i = 1; i <= pulls; i++) {
@@ -56,6 +64,53 @@ export function featuredChanceWithin(pulls: number, pity: number, guaranteed: bo
     alive *= 1 - p;
   }
   return Math.min(1, total);
+}
+
+/**
+ * Chance of getting your charted 5★ weapon on the current Weapon Event Wish within `pulls` pulls.
+ * Accounts for 75/25 featured odds (37.5% for the chosen weapon, 50% if guaranteed featured) and
+ * Epitomized Path Fate Points (1 max since v5.0; 2 max in v2.0–4.8).
+ */
+export function chosenWeaponChanceWithin(
+  pulls: number,
+  pity: number,
+  guaranteedFeatured: boolean,
+  fatePoints = 0,
+  maxFatePoints = 1,
+): number {
+  if (pulls <= 0) return 0;
+  if (maxFatePoints > 0 && fatePoints >= maxFatePoints) return chanceWithin(pulls, pity, "weapon");
+
+  const hard = getPool("weapon").hardPity;
+  const fromZero = [0];
+  let miss = 1;
+  for (let i = 1; i <= pulls; i++) {
+    miss *= 1 - rateAt(i, "weapon");
+    fromZero.push(1 - miss);
+  }
+
+  // Exact recursion over remaining Fate Points (depth at most 2).
+  const solve = (remPulls: number, curPity: number, guarFeat: boolean, fp: number): number => {
+    if (remPulls <= 0) return 0;
+    if (maxFatePoints > 0 && fp >= maxFatePoints) return curPity === 0 ? fromZero[remPulls] : chanceWithin(remPulls, curPity, "weapon");
+    const winTarget = guarFeat ? 0.5 : 0.375;
+    const otherFeatured = guarFeat ? 0.5 : 0.375;
+    const offBanner = guarFeat ? 0 : 0.25;
+    let alive = 1;
+    let total = 0;
+    for (let k = 1; k <= remPulls && curPity + k <= hard; k++) {
+      const p = rateAt(curPity + k, "weapon");
+      const firstHere = alive * p;
+      const left = remPulls - k;
+      const afterOther = otherFeatured > 0 ? otherFeatured * solve(left, 0, false, fp + 1) : 0;
+      const afterOff = offBanner > 0 ? offBanner * solve(left, 0, true, fp + 1) : 0;
+      total += firstHere * (winTarget + afterOther + afterOff);
+      alive *= 1 - p;
+    }
+    return Math.min(1, total);
+  };
+
+  return solve(pulls, pity, guaranteedFeatured, fatePoints);
 }
 
 /** Expected share of 5★s arriving before soft pity. */

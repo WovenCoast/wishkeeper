@@ -5,6 +5,7 @@ import { bannerKey, bannersAt, bannerTitle } from "@/lib/catalog";
 import { db, newManualId } from "@/lib/db";
 import { BANNER_NAMES, getPool, poolOf } from "@/lib/pools";
 import { addDuds, timeInMinute, undatedTime } from "@/lib/reorder";
+import { VERSION_5_0_MS } from "@/lib/stats";
 import { formatDate, momentToMs, msToWall, wallToMs } from "@/lib/time";
 import type { Banner, BannerType, FiveStarResult, Item, Rarity, Wish } from "@/lib/types";
 import { ItemSelect } from "./item-select";
@@ -58,6 +59,8 @@ export function ManualEntry() {
   const featured = (banner ? [banner] : time ? bannersAt(banners, wallToMs(time, tz), tz) : [])
     .flatMap((b) => [...b.five, ...b.four])
     .flatMap((id) => index.byId.get(id) ?? []);
+  const targetMs = time ? wallToMs(time, tz) : banner ? momentToMs(banner.start, tz) : now;
+  const canRadiance = pool.id === "character" && targetMs >= VERSION_5_0_MS;
 
   function changeType(next: BannerType) {
     setType(next);
@@ -157,7 +160,10 @@ export function ManualEntry() {
       kind: item.kind,
       rarity: item.rarity as Rarity,
       pity: at,
-      result: item.rarity === 5 && pool.roll && result !== "auto" ? result : undefined,
+      result:
+        item.rarity === 5 && pool.roll && result !== "auto" && (result !== "radiance" || canRadiance)
+          ? result
+          : undefined,
     });
     setAdded(`Added ${item.name}.`);
     setItemId("");
@@ -308,8 +314,11 @@ export function ManualEntry() {
                     >
                       <option value="auto">Work it out for me</option>
                       <option value="won">Won {pool.roll}</option>
-                      <option value="lost">Lost {pool.roll}</option>
+                      <option value="lost">
+                        {pool.id === "weapon" ? "Lost (off-banner / wrong weapon)" : `Lost ${pool.roll}`}
+                      </option>
                       <option value="guaranteed">Guaranteed</option>
+                      {canRadiance && <option value="radiance">Capturing Radiance</option>}
                     </select>
                   </Field>
                 )}

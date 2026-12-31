@@ -60,7 +60,14 @@ function cleanWish(data: Record<string, unknown>): Wish | null {
   if (rarity !== 3 && rarity !== 4 && rarity !== 5) return null;
   if (typeof time !== "string" || !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(time)) return null;
   if (source !== "link" && source !== "file" && source !== "manual") return null;
-  if (result !== undefined && result !== "won" && result !== "lost" && result !== "guaranteed") return null;
+  if (
+    result !== undefined &&
+    result !== "won" &&
+    result !== "lost" &&
+    result !== "guaranteed" &&
+    result !== "radiance"
+  )
+    return null;
   if (pity !== undefined && !isWhole(pity, 1, 10_000)) return null;
   if (untracked !== undefined && !isWhole(untracked, 1, 10_000)) return null;
   if (undated !== undefined && undated !== true) return null;

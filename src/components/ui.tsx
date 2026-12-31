@@ -58,6 +58,7 @@ const OUTCOMES: Record<Exclude<Outcome, "none">, { label: (roll: string) => stri
   won: { label: (roll) => `Won ${roll}`, fill: "bg-won", path: "M3 8.5 6.5 12 13 4.5" },
   lost: { label: (roll) => `Lost ${roll}`, fill: "bg-lost", path: "m4 4 8 8M12 4l-8 8" },
   guaranteed: { label: () => "Guaranteed", fill: "bg-guaranteed", path: "M8 2.5v6.5M8 12.5v.5" },
+  radiance: { label: () => "Capturing Radiance", fill: "bg-radiance", path: "M8 2.5 9.6 6.4 13.5 8 9.6 9.6 8 13.5 6.4 9.6 2.5 8 6.4 6.4Z" },
   unknown: { label: () => "Won or guaranteed", fill: "bg-unknown", path: "M3.5 8h9" },
 };
 

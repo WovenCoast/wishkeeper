@@ -6,6 +6,7 @@ import { bannersAt, versionAt } from "@/lib/catalog";
 import {
   chanceFraction,
   chanceWithin,
+  chosenWeaponChanceWithin,
   expectedEarlyRate,
   expectedRemaining,
   featuredChanceWithin,
@@ -20,7 +21,7 @@ import { elementColor } from "./elements";
 import { PityTimeline } from "./pity-timeline";
 import { RunGrid } from "./run-grid";
 import { SplashArt } from "./splash-art";
-import { useTracker } from "./tracker";
+import { useNow, useTracker } from "./tracker";
 import { OutcomeIcon, OutcomeTag, outcomeFill, PageTitle, pityText, Portrait, Stat, Tabs } from "./ui";
 
 const PRIMOGEMS_PER_WISH = 160;
@@ -105,27 +106,62 @@ function Chance({ value, compact = false }: { value: number; compact?: boolean }
 }
 
 function CurrentRun({ data, pool }: { data: PoolStats; pool: PoolInfo }) {
+  const now = useNow();
   const [savedText, setSavedText] = useState("10");
   const left = Math.max(1, pool.hardPity - data.pity);
   const expected = pool.expectedPity ? Math.round(expectedRemaining(data.pity, pool.id)) : undefined;
   const latest = data.fives.at(-1);
-  const radiance =
-    pool.id === "character" && data.guaranteed === false && data.currentLossStreak >= 2
-      ? ` · ${data.currentLossStreak} losses in a row (Capturing Radiance)`
-      : "";
-  const next =
-    pool.roll === undefined
-      ? undefined
-      : data.guaranteed === undefined
+
+  const liveFatePoints =
+    pool.id === "weapon" && data.weaponBannerFate && now <= data.weaponBannerFate.endMs
+      ? data.weaponBannerFate.points
+      : 0;
+
+  let next: string | undefined;
+  if (pool.id === "character") {
+    const rad = data.radiance ?? 1;
+    const radText =
+      rad >= 3
+        ? "Capturing Radiance guaranteed (3/3)"
+        : rad === 2
+          ? "Capturing Radiance 2/3 (elevated chance)"
+          : `Capturing Radiance ${rad}/3`;
+    if (data.guaranteed === undefined) next = `Not known yet if guaranteed · ${radText}`;
+    else if (data.guaranteed) next = `Guaranteed to be featured · ${radText}`;
+    else if (rad >= 3) next = radText;
+    else next = `Decided by a 50/50 · ${radText}`;
+  } else if (pool.id === "weapon") {
+    if (liveFatePoints >= 1) {
+      next = "Fate Points 1/1 · Next 5★ is your chosen weapon";
+    } else if (data.guaranteed === true) {
+      next = "Guaranteed featured (50/50 between the two) · Fate Points 0/1";
+    } else if (data.guaranteed === false) {
+      next = "75/25 featured (37.5% each) · Fate Points 0/1";
+    } else {
+      next = "Not known yet if featured is guaranteed · Fate Points 0/1";
+    }
+  } else if (pool.roll !== undefined) {
+    next =
+      data.guaranteed === undefined
         ? "Not known yet if it's guaranteed"
         : data.guaranteed
           ? "Guaranteed to be featured"
-          : `Decided by a ${pool.roll}${radiance}`;
+          : `Decided by a ${pool.roll}`;
+  }
 
   const saved = Math.max(0, Math.min(1000, Math.floor(Number(savedText) || 0)));
   const anyOdds = saved > 0 ? chanceWithin(saved, data.pity, pool.id) : 0;
   const featuredOdds =
-    saved > 0 && pool.roll ? featuredChanceWithin(saved, data.pity, data.guaranteed === true, pool.id) : undefined;
+    saved > 0 && pool.roll
+      ? featuredChanceWithin(saved, data.pity, data.guaranteed === true, pool.id, {
+          radiance: data.radiance,
+          fatePoints: liveFatePoints,
+        })
+      : undefined;
+  const chosenWeaponOdds =
+    saved > 0 && pool.id === "weapon"
+      ? chosenWeaponChanceWithin(saved, data.pity, data.guaranteed === true, liveFatePoints, 1)
+      : undefined;
 
   return (
     <section className="hero panel relative overflow-hidden">
@@ -194,10 +230,19 @@ function CurrentRun({ data, pool }: { data: PoolStats; pool: PoolInfo }) {
                 {featuredOdds !== undefined && (
                   <span>
                     <span className="text-muted">
-                      Featured 5★{data.guaranteed === undefined ? ` (if ${pool.roll})` : ""}{" "}
+                      {pool.id === "weapon" ? "Either featured" : "Featured 5★"}
+                      {data.guaranteed === undefined && liveFatePoints === 0 ? ` (if ${pool.roll})` : ""}{" "}
                     </span>
                     <span className="font-semibold">
                       <Chance value={featuredOdds} compact />
+                    </span>
+                  </span>
+                )}
+                {chosenWeaponOdds !== undefined && (
+                  <span>
+                    <span className="text-muted">Chosen weapon </span>
+                    <span className="font-semibold">
+                      <Chance value={chosenWeaponOdds} compact />
                     </span>
                   </span>
                 )}
@@ -259,7 +304,11 @@ function Totals({ data, pool }: { data: PoolStats; pool: PoolInfo }) {
         <Stat
           label={`${pool.roll}s won`}
           value={data.winRate === undefined ? "–" : `${Math.round(data.winRate * 100)}%`}
-          note={`${data.won} won, ${data.lost} lost`}
+          note={
+            data.radianceCount > 0
+              ? `${data.won} won (${data.radianceCount} radiance), ${data.lost} lost`
+              : `${data.won} won, ${data.lost} lost`
+          }
         />
       )}
       <Stat
@@ -527,7 +576,8 @@ function LuckBar({ share, heading, note }: { share: number; heading: string; not
 function RollResults({ data, pool }: { data: PoolStats; pool: PoolInfo }) {
   const count = (outcome: string) => data.fives.filter((f) => f.outcome === outcome).length;
   const parts = [
-    { outcome: "won" as const, count: data.won },
+    { outcome: "won" as const, count: count("won") },
+    { outcome: "radiance" as const, count: count("radiance") },
     { outcome: "lost" as const, count: data.lost },
     { outcome: "guaranteed" as const, count: count("guaranteed") },
     { outcome: "unknown" as const, count: count("unknown") },
@@ -562,7 +612,10 @@ function RollResults({ data, pool }: { data: PoolStats; pool: PoolInfo }) {
         {data.longestWinStreak > 0 && `Best streak: ${data.longestWinStreak} won in a row. `}
         {data.longestLossStreak > 0 && `Worst: ${data.longestLossStreak} lost in a row. `}
         Guaranteed pulls don&apos;t count towards either.
-        {pool.id === "character" && " HoYoverse puts the win rate at 55% since version 5.0."}
+        {pool.id === "character" &&
+          " Since version 5.0, Capturing Radiance tracks a 0–3 counter (starting at 1: +1 on loss, -1 on win, guaranteed featured at 3) for a 55% consolidated win rate."}
+        {pool.id === "weapon" &&
+          " Featured pool is 75/25 (37.5% per featured weapon). Epitomized Path required 2 Fate Points (2/1) in versions 2.0–4.8 and 1 Fate Point since 5.0, resetting each banner."}
       </p>
     </section>
   );

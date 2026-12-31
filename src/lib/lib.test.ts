@@ -6,7 +6,7 @@ import { planImport } from "./db";
 import { groupByVersion } from "./versions";
 import { sampleAccount, sampleWishes } from "./sample";
 import { serverFromUid } from "./servers";
-import { computeStats, sortWishes, summariseItems } from "./stats";
+import { computeStats, sortWishes, summariseItems, VERSION_2_0_MS, VERSION_5_0_MS, weaponMaxFatePoints } from "./stats";
 import { momentToMs } from "./time";
 import type { Account, BannerType, Catalog, Rarity, Wish } from "./types";
 import { parseUigf, toUigf } from "./uigf";
@@ -87,6 +87,77 @@ describe("pity and 50/50", () => {
     ]).standard;
     expect(std.sinceCharacter5).toBe(26);
     expect(std.sinceWeapon5).toBe(5);
+  });
+
+  it("tracks Capturing Radiance counter (0–3) since version 5.0", () => {
+    const acc = { ...account, start: { character: { pity: 0, guaranteed: false } } };
+    const pre50 = "2023-01-01 12:00:00";
+    // Pre-5.0 losses don't advance the counter; post-5.0 starts at 1 -> 2 -> 3 -> auto radiance -> resets to 1.
+    const char = stats(
+      [
+        wish("Qiqi", 5, pre50),
+        wish("Raiden Shogun", 5, "2023-01-02 12:00:00"),
+        wish("Qiqi", 5, NOV), // loss: 1 -> 2
+        wish("Zibai", 5, "2026-11-30 13:00:00"), // guaranteed: stays 2
+        wish("Qiqi", 5, DEC), // loss: 2 -> 3
+        wish("Anastasya", 5, "2026-12-20 13:00:00"), // guaranteed: stays 3
+        wish("Anastasya", 5, "2026-12-20 14:00:00"), // 50/50 at counter 3 -> auto Capturing Radiance, resets to 1
+      ],
+      acc,
+    ).character;
+    expect(char.fives.map((f) => f.outcome)).toEqual([
+      "lost",
+      "guaranteed",
+      "lost",
+      "guaranteed",
+      "lost",
+      "guaranteed",
+      "radiance",
+    ]);
+    expect(char.radiance).toBe(1);
+    expect(char.radianceCount).toBe(1);
+
+    // Winning from counter 1 drops it to 0.
+    const won = stats([wish("Anastasya", 5, DEC)], acc).character;
+    expect(won.radiance).toBe(0);
+  });
+
+  it("tracks Weapon Epitomized Path eras (0 pre-2.0, 2 in 2.0–4.8, 1 since 5.0)", () => {
+    expect(weaponMaxFatePoints(VERSION_2_0_MS - 1)).toBe(0);
+    expect(weaponMaxFatePoints(VERSION_2_0_MS)).toBe(2);
+    expect(weaponMaxFatePoints(VERSION_5_0_MS - 1)).toBe(2);
+    expect(weaponMaxFatePoints(VERSION_5_0_MS)).toBe(1);
+
+    const acc = { ...account, start: { weapon: { pity: 0, guaranteed: false } } };
+    // Version 2.0 weapon banner (2021-07-21 to 2021-08-10): 2 Fate Points (2/1).
+    const v20Banner = index.catalog.banners.find((b) => b.type === "302" && b.version === "2.0" && b.phase === 1)!;
+    const featA = index.byId.get(v20Banner.five[0])!.name;
+    const featB = index.byId.get(v20Banner.five[1])!.name;
+    const oldEra = stats(
+      [
+        wish("Skyward Blade", 5, "2021-07-22 12:00:00", { type: "302", kind: "weapon" }), // off-banner loss: 1/2 FP, guar featured
+        wish(featB, 5, "2021-07-22 12:01:00", { type: "302", kind: "weapon", result: "lost" }), // wrong featured: 2/2 FP, not off-banner guar
+        wish(featA, 5, "2021-07-22 12:02:00", { type: "302", kind: "weapon" }), // 2/2 FP -> guaranteed!
+      ],
+      acc,
+    ).weapon;
+    expect(oldEra.fives.map((f) => f.outcome)).toEqual(["lost", "lost", "guaranteed"]);
+    expect(oldEra.weaponBannerFate?.points).toBe(0);
+    expect(oldEra.weaponBannerFate?.max).toBe(2);
+
+    // Version 7.3 weapon banner (post-5.0): 1 Fate Point (1/1).
+    const v73Banner = index.catalog.banners.find((b) => b.type === "302" && b.version === "7.3" && b.phase === 1)!;
+    const wA = index.byId.get(v73Banner.five[0])!.name;
+    const wB = index.byId.get(v73Banner.five[1])!.name;
+    const newEra = stats(
+      [
+        wish(wB, 5, DEC, { type: "302", kind: "weapon", result: "lost" }), // wrong featured: 1/1 FP
+        wish(wA, 5, "2026-12-20 13:00:00", { type: "302", kind: "weapon" }), // 1/1 FP -> guaranteed!
+      ],
+      acc,
+    ).weapon;
+    expect(newEra.fives.map((f) => f.outcome)).toEqual(["lost", "guaranteed"]);
+    expect(newEra.weaponBannerFate?.max).toBe(1);
   });
 
   it("treats the first 5★ as a minimum and leaves it out of the average", () => {

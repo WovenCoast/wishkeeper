@@ -25,6 +25,7 @@ import { formatDate, momentToMs, wallToMs } from "@/lib/time";
 import type { Item, Pool, Wish } from "@/lib/types";
 import { useTracker } from "./tracker";
 import { ErrorNote, PageDivider, Portrait, Tabs } from "./ui";
+import { WishEditor } from "./wish-editor";
 
 /** 4★s and 5★s shown before "Show more". */
 const PAGE = 20;
@@ -63,6 +64,7 @@ async function saveChanges({ save, remove }: Changes) {
 export function ManualList({ pool, onPool }: { pool: Pool; onPool: (pool: Pool) => void }) {
   const { account, wishes, stats, index, tz } = useTracker();
   const [limit, setLimit] = useState(PAGE);
+  const [editingId, setEditingId] = useState<string>();
   const [showLines, setShowLines] = useState(() => {
     try {
       return localStorage.getItem(LINES_KEY) !== "false";
@@ -247,7 +249,7 @@ export function ManualList({ pool, onPool }: { pool: Pool; onPool: (pool: Pool) 
         >
           <SortableContext
             items={shown.flatMap(({ entry, duds }) => [
-              ...(entry ? [entry.id] : []),
+              ...(entry && entry.id !== editingId ? [entry.id] : []),
               ...(showLines && duds.length <= LONGEST_RUN ? duds.map(dudId) : []),
             ])}
             strategy={verticalListSortingStrategy}
@@ -265,18 +267,28 @@ export function ManualList({ pool, onPool }: { pool: Pool; onPool: (pool: Pool) 
                   <Fragment key={entry?.id ?? "top"}>
                     {entry && (
                       <>
-                        <Row
-                          wish={entry}
-                          pull={pulls.get(entry.id)}
-                          item={index.byId.get(entry.itemId)}
-                          bannerLabel={bannerLabel}
-                          tz={tz}
-                          onRetime={(time) => retime(entry, time)}
-                          onDelete={() => {
-                            setMove(undefined);
-                            void db.wishes.delete([entry.uid, entry.id]);
-                          }}
-                        />
+                        {editingId === entry.id ? (
+                          <li className="panel my-1 p-4">
+                            <WishEditor wish={entry} onClose={() => setEditingId(undefined)} />
+                          </li>
+                        ) : (
+                          <Row
+                            wish={entry}
+                            pull={pulls.get(entry.id)}
+                            item={index.byId.get(entry.itemId)}
+                            bannerLabel={bannerLabel}
+                            tz={tz}
+                            onEdit={() => {
+                              setMove(undefined);
+                              setEditingId(entry.id);
+                            }}
+                            onRetime={(time) => retime(entry, time)}
+                            onDelete={() => {
+                              setMove(undefined);
+                              void db.wishes.delete([entry.uid, entry.id]);
+                            }}
+                          />
+                        )}
                         {showLines && <PageBreak pulls={slots.length - at} />}
                       </>
                     )}
@@ -394,6 +406,7 @@ function Row({
   item,
   bannerLabel,
   tz,
+  onEdit,
   onRetime,
   onDelete,
 }: {
@@ -402,6 +415,7 @@ function Row({
   item?: Item;
   bannerLabel?: string;
   tz: number;
+  onEdit: () => void;
   onRetime: (time: string) => void;
   onDelete: () => void;
 }) {
@@ -439,9 +453,14 @@ function Row({
           {bannerLabel && `, ${bannerLabel}`}, <EditableTime wish={wish} tz={tz} onSave={onRetime} />
         </div>
       </div>
-      <button className="text-sm text-danger underline" aria-label={`Delete ${wish.name}`} onClick={onDelete}>
-        Delete
-      </button>
+      <div className="flex shrink-0 items-center gap-3">
+        <button type="button" className="text-sm underline" aria-label={`Edit ${wish.name}`} onClick={onEdit}>
+          Edit
+        </button>
+        <button type="button" className="text-sm text-danger underline" aria-label={`Delete ${wish.name}`} onClick={onDelete}>
+          Delete
+        </button>
+      </div>
     </li>
   );
 }

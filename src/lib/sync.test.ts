@@ -237,6 +237,9 @@ describe("records from outside", () => {
     expect(cleanRecord("wish", `${UID}|1`, wish("1", "Qiqi", { undated: true }))).toEqual(
       wish("1", "Qiqi", { undated: true }),
     );
+    expect(cleanRecord("wish", `${UID}|1`, wish("1", "Qiqi", { result: "radiance" }))).toEqual(
+      wish("1", "Qiqi", { result: "radiance" }),
+    );
     const full = account({
       start: { character: { pity: 10, guaranteed: true } },
       background: "UI_NameCardPic_Hutao_P",

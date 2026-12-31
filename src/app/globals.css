@@ -22,6 +22,7 @@
   --won: #1baf7a;
   --lost: #eb6834;
   --guaranteed: #2a78d6;
+  --radiance: #c24b95;
   --unknown: #8a91a3;
   --danger: #b3362b;
   /* How strongly the namecard shows behind the page. */
@@ -54,6 +55,7 @@
     --won: #199e70;
     --lost: #d95926;
     --guaranteed: #3987e5;
+    --radiance: #dc6cb1;
     --unknown: #757d92;
     --danger: #f08a7e;
     --art-strength: 0.38;
@@ -80,6 +82,7 @@
   --color-won: var(--won);
   --color-lost: var(--lost);
   --color-guaranteed: var(--guaranteed);
+  --color-radiance: var(--radiance);
   --color-unknown: var(--unknown);
   --color-danger: var(--danger);
   --font-sans: var(--font-body);

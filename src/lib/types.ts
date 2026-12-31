@@ -41,7 +41,7 @@ export interface Catalog {
   banners: Banner[];
 }
 
-export type FiveStarResult = "won" | "lost" | "guaranteed";
+export type FiveStarResult = "won" | "lost" | "guaranteed" | "radiance";
 
 export interface Wish {
   uid: string;
