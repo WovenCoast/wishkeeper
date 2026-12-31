@@ -1,3 +1,4 @@
+import type { DatabaseSync } from "node:sqlite";
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { getMigrations } from "better-auth/db/migration";
 import { getAuthDatabase, getSyncDatabase } from "./database";
@@ -21,13 +22,13 @@ export function getSyncOptions(): SyncOptions | null {
   return google || email ? { google, email } : null;
 }
 
-function createOptions({ google, email }: SyncOptions) {
+function createOptions({ google, email }: SyncOptions, database: DatabaseSync) {
   return {
     appName: "Wishkeeper",
     baseURL: process.env.BETTER_AUTH_URL || "http://localhost:3000",
     // Only reached in development, since production requires a real one.
     secret: process.env.BETTER_AUTH_SECRET || "wishkeeper-development-only-secret",
-    database: getAuthDatabase(),
+    database,
     session: { expiresIn: 60 * DAY, updateAge: DAY },
     emailAndPassword: {
       enabled: email,
@@ -60,7 +61,30 @@ function createOptions({ google, email }: SyncOptions) {
     socialProviders: google
       ? { google: { clientId: process.env.GOOGLE_CLIENT_ID!, clientSecret: process.env.GOOGLE_CLIENT_SECRET! } }
       : {},
-    account: { encryptOAuthTokens: true },
+    account: {
+      encryptOAuthTokens: true,
+      accountLinking: {
+        enabled: true,
+        trustedProviders: ["google"],
+        // Social providers are the source of truth; the hook below drops any unconfirmed password first.
+        requireLocalEmailVerified: false,
+      },
+    },
+    databaseHooks: {
+      account: {
+        create: {
+          before: async (account) => {
+            if (account.providerId === "credential") return;
+            const existing = database.prepare("SELECT emailVerified FROM user WHERE id = ?").get(account.userId) as
+              | { emailVerified: number }
+              | undefined;
+            if (existing && !existing.emailVerified) {
+              database.prepare("DELETE FROM account WHERE userId = ? AND providerId = 'credential'").run(account.userId);
+            }
+          },
+        },
+      },
+    },
     user: {
       deleteUser: {
         enabled: true,
@@ -82,8 +106,8 @@ function createOptions({ google, email }: SyncOptions) {
   } satisfies BetterAuthOptions;
 }
 
-async function createAuth(syncOptions: SyncOptions) {
-  const options = createOptions(syncOptions);
+export async function createAuth(syncOptions: SyncOptions, database: DatabaseSync = getAuthDatabase()) {
+  const options = createOptions(syncOptions, database);
   const { runMigrations } = await getMigrations(options);
   await runMigrations();
   return betterAuth(options);

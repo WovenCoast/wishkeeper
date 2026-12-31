@@ -49,9 +49,6 @@ function linkError(code: string | null): string | undefined {
   if (!code) return undefined;
   if (/token/i.test(code)) return "That link has expired or was already used. Sign in to get a new one.";
   if (/access_denied/i.test(code)) return "Google sign-in was cancelled.";
-  if (/account_not_linked/i.test(code)) {
-    return "That email already has a password here that was never confirmed. Use “Forgot your password?” to claim it first.";
-  }
   return "Signing in didn't work. Try again.";
 }
 
