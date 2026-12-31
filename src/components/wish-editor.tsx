@@ -46,14 +46,14 @@ export function WishEditor({ wish, onClose }: { wish: Wish; onClose: () => void 
     to: toInput(Math.min(momentToMs(b.end, tz), now), tz),
   });
   const banner = banners.find((b) => bannerKey(b) === bannerId);
-  const dateOptional = Boolean(banner) || type === "100";
+  const dateOptional = Boolean(banner) || type === "100" || type === "200";
   const limits = banner ? range(banner) : { from: "2020-09-28T00:00", to: toInput(now, tz) };
   const featured = banner ? [...banner.five, ...banner.four] : [];
 
   function changeType(next: BannerType) {
     setType(next);
     setBannerId("");
-    if (next === "100") {
+    if (next === "100" || next === "200") {
       if (!timeEdited) setTime("");
     } else if (!time) {
       setTime(toInput(now, tz));

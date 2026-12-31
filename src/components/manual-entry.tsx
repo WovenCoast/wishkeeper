@@ -53,7 +53,7 @@ export function ManualEntry() {
     to: toInput(Math.min(momentToMs(b.end, tz), now), tz),
   });
   const banner = banners.find((b) => bannerKey(b) === bannerId);
-  const dateOptional = Boolean(banner) || type === "100";
+  const dateOptional = Boolean(banner) || type === "100" || type === "200";
   const limits = banner ? range(banner) : { from: "2020-09-28T00:00", to: toInput(now, tz) };
   const featured = (banner ? [banner] : time ? bannersAt(banners, wallToMs(time, tz), tz) : [])
     .flatMap((b) => [...b.five, ...b.four])
@@ -62,7 +62,7 @@ export function ManualEntry() {
   function changeType(next: BannerType) {
     setType(next);
     setBannerId("");
-    if (next === "100") {
+    if (next === "100" || next === "200") {
       if (!timeEdited) setTime("");
     } else if (!time) {
       setTime(toInput(now, tz));
@@ -235,7 +235,9 @@ export function ManualEntry() {
                     ? `Server time. ${formatDate(limits.from)}, ${limits.from.slice(11)} to ${formatDate(limits.to)}, ${limits.to.slice(11)}`
                     : type === "100"
                       ? "Server time. Leave blank if you don't know when you pulled on Beginners' Wish."
-                      : undefined
+                      : type === "200"
+                        ? "Server time. Leave blank if you don't know when you pulled on Standard."
+                        : undefined
                 }
               >
                 <input
