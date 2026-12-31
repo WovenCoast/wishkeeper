@@ -229,10 +229,9 @@ const countRun = (run: Wish[]) => run.reduce((sum, w) => sum + (w.untracked ?? 0
 
 function RunLine({ run }: { run: Wish[] }) {
   return (
-    <span className="flex flex-1 items-center gap-3 text-sm">
+    <span className="flex flex-1 items-center gap-2 text-sm text-muted">
       <span className="w-8 text-right tabular-nums">{countRun(run)}</span>
       <span className="whitespace-nowrap">× 3★</span>
-      <span className="h-1 flex-1 rounded-full bg-pip-three" aria-hidden />
     </span>
   );
 }
