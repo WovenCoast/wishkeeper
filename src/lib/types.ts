@@ -61,6 +61,8 @@ export interface Wish {
   result?: FiveStarResult;
   /** Manual entries only: a block of this many 3★ pulls in a row. */
   untracked?: number;
+  /** Manual entries only: true when the player left the date blank, so `time` is only for ordering and banner matching. */
+  undated?: boolean;
 }
 
 export type ServerId = "os_usa" | "os_euro" | "os_asia" | "os_cht" | "cn_gf01" | "cn_qd01";

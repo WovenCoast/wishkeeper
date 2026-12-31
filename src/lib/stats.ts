@@ -14,6 +14,10 @@ export interface Pull {
   pity?: number;
   /** True when pulls before the recorded history may be missing, so pity is a minimum. */
   atLeast: boolean;
+  /** Current 5★ pity counter at this pull (matches `pity` for a 5★). */
+  pity5: number;
+  /** True when earlier pulls may be missing from the 5★ count. */
+  atLeast5: boolean;
   /** Pulls assumed to come right before this one, to add up to the pity typed in for it. */
   implied: number;
   outcome: Outcome;
@@ -34,9 +38,15 @@ export interface PoolStats {
   lost: number;
   winRate?: number;
   averagePity?: number;
+  averageFeaturedPity?: number;
   averagePity4?: number;
   longestWinStreak: number;
   longestLossStreak: number;
+  /** Active consecutive 50/50 losses (ignoring guarantees), useful for Capturing Radiance. */
+  currentLossStreak: number;
+  /** Pulls since the last 5★ character / weapon in this pool. */
+  sinceCharacter5: number;
+  sinceWeapon5: number;
 }
 
 export type AccountStats = Record<Pool, PoolStats>;
@@ -86,6 +96,8 @@ function computePool(pool: Pool, wishes: Wish[], account: Account, index: Catalo
   let guaranteed = start?.guaranteed;
   let startKnown = start !== undefined;
   let start4Known = false;
+  let sinceCharacter5 = 0;
+  let sinceWeapon5 = 0;
   const fives: Pull[] = [];
   const fours: Pull[] = [];
 
@@ -100,12 +112,16 @@ function computePool(pool: Pool, wishes: Wish[], account: Account, index: Catalo
     if (wish.untracked) {
       total += wish.untracked;
       pity += wish.untracked;
+      sinceCharacter5 += wish.untracked;
+      sinceWeapon5 += wish.untracked;
       addDuds(wish.untracked);
       continue;
     }
 
     total++;
     pity++;
+    sinceCharacter5++;
+    sinceWeapon5++;
     if (pity4 !== undefined) pity4++;
     if (wish.rarity === 3) {
       run.push(3);
@@ -122,6 +138,8 @@ function computePool(pool: Pool, wishes: Wish[], account: Account, index: Catalo
         implied = pity4 === undefined ? 0 : Math.max(0, wish.pity - pity4);
         total += implied;
         pity += implied;
+        sinceCharacter5 += implied;
+        sinceWeapon5 += implied;
         run.push(...Array(implied).fill(3));
         pity4 = Math.max(wish.pity, pity4 ?? 0);
       }
@@ -132,6 +150,8 @@ function computePool(pool: Pool, wishes: Wish[], account: Account, index: Catalo
         name,
         pity: pity4,
         atLeast: !start4Known && wish.pity === undefined,
+        pity5: pity,
+        atLeast5: !startKnown,
         implied,
         outcome: "none",
       });
@@ -143,6 +163,8 @@ function computePool(pool: Pool, wishes: Wish[], account: Account, index: Catalo
     const implied = Math.max(0, (wish.pity ?? 0) - pity);
     total += implied;
     pity += implied;
+    sinceCharacter5 += implied;
+    sinceWeapon5 += implied;
     if (implied > 0) addDuds(implied);
 
     let outcome: Outcome = "none";
@@ -154,10 +176,14 @@ function computePool(pool: Pool, wishes: Wish[], account: Account, index: Catalo
       guaranteed = outcome === "lost";
     }
 
-    fives.push({ wish, item, name, pity, atLeast: !startKnown && wish.pity === undefined, implied, outcome });
+    const atLeast = !startKnown && wish.pity === undefined;
+    fives.push({ wish, item, name, pity, atLeast, pity5: pity, atLeast5: atLeast, implied, outcome });
     pity = 0;
     run = [];
     startKnown = true;
+    const kind = item?.kind ?? wish.kind;
+    if (kind === "character") sinceCharacter5 = 0;
+    else sinceWeapon5 = 0;
   }
 
   let won = 0;
@@ -165,15 +191,39 @@ function computePool(pool: Pool, wishes: Wish[], account: Account, index: Catalo
   let streak = 0;
   let longestWinStreak = 0;
   let longestLossStreak = 0;
-  for (const { outcome } of fives) {
+  let currentLossStreak = 0;
+  const featuredCosts: number[] = [];
+  let cycleKnown = start !== undefined;
+  let cycle = 0;
+  for (const pull of fives) {
+    const { outcome } = pull;
     if (outcome === "won") {
       won++;
       streak = streak > 0 ? streak + 1 : 1;
       longestWinStreak = Math.max(longestWinStreak, streak);
+      currentLossStreak = 0;
     } else if (outcome === "lost") {
       lost++;
       streak = streak < 0 ? streak - 1 : -1;
       longestLossStreak = Math.max(longestLossStreak, -streak);
+      currentLossStreak++;
+    } else if (outcome === "unknown") {
+      currentLossStreak = 0;
+    }
+
+    if (hasRoll) {
+      const exact = !pull.atLeast && pull.pity !== undefined;
+      if (outcome === "lost") {
+        if (cycleKnown && exact) cycle += pull.pity!;
+        else cycleKnown = false;
+      } else if (outcome === "won" || outcome === "guaranteed") {
+        if (cycleKnown && exact) featuredCosts.push(cycle + pull.pity!);
+        cycle = 0;
+        cycleKnown = true;
+      } else if (outcome === "unknown") {
+        cycle = 0;
+        cycleKnown = true;
+      }
     }
   }
 
@@ -190,9 +240,13 @@ function computePool(pool: Pool, wishes: Wish[], account: Account, index: Catalo
     lost,
     winRate: won + lost > 0 ? won / (won + lost) : undefined,
     averagePity: mean(exactPities(fives)),
+    averageFeaturedPity: mean(featuredCosts),
     averagePity4: mean(exactPities(fours)),
     longestWinStreak,
     longestLossStreak,
+    currentLossStreak,
+    sinceCharacter5,
+    sinceWeapon5,
   };
 }
 

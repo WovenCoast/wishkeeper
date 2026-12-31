@@ -234,6 +234,9 @@ describe("a server that lost data", () => {
 describe("records from outside", () => {
   it("accepts real ones and drops unknown fields", () => {
     expect(cleanRecord("wish", `${UID}|1`, { ...wish("1"), extra: "<script>" })).toEqual(wish("1"));
+    expect(cleanRecord("wish", `${UID}|1`, wish("1", "Qiqi", { undated: true }))).toEqual(
+      wish("1", "Qiqi", { undated: true }),
+    );
     const full = account({
       start: { character: { pity: 10, guaranteed: true } },
       background: "UI_NameCardPic_Hutao_P",
@@ -246,6 +249,7 @@ describe("records from outside", () => {
     expect(cleanRecord("wish", `${UID}|1`, wish("1", "x".repeat(500)))).toBeNull();
     expect(cleanRecord("wish", `${UID}|1`, { ...wish("1"), rarity: 6 })).toBeNull();
     expect(cleanRecord("wish", `${UID}|1`, { ...wish("1"), time: "soon" })).toBeNull();
+    expect(cleanRecord("wish", `${UID}|1`, { ...wish("1"), undated: false })).toBeNull();
     expect(cleanRecord("account", UID, account({ background: '"><img>' }))).toBeNull();
     expect(cleanRecord("account", UID, null)).toBeNull();
   });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import seed from "@/data/catalog-seed.json";
 import { parseRankings, topPercent } from "./akasha";
-import { indexCatalog, mergeCalendar, normaliseBanners } from "./catalog";
+import { indexCatalog, mergeCalendar, normaliseBanners, versionAt } from "./catalog";
 import { planImport } from "./db";
 import { groupByVersion } from "./versions";
 import { sampleAccount, sampleWishes } from "./sample";
@@ -56,6 +56,37 @@ describe("pity and 50/50", () => {
       ["Anastasya", 20, "won"],
     ]);
     expect(result).toMatchObject({ pity: 5, guaranteed: false, won: 1, lost: 1, winRate: 0.5, total: 115 });
+  });
+
+  it("computes average pulls per featured 5★, active loss streak, and standard balance", () => {
+    const acc = { ...account, start: { character: { pity: 0, guaranteed: false } } };
+    const char = stats(
+      [
+        ...filler(9, NOV),
+        wish("Qiqi", 5, NOV),
+        ...filler(79, "2026-11-30 13:00:00"),
+        wish("Zibai", 5, "2026-11-30 13:00:00"),
+        ...filler(19, DEC),
+        wish("Qiqi", 5, DEC),
+        ...filler(29, "2026-12-20 13:00:00"),
+        wish("Anastasya", 5, "2026-12-20 13:00:00"),
+      ],
+      acc,
+    ).character;
+    // Two featured cycles: (10 + 80 = 90) and (20 + 30 = 50), average 70.
+    expect(char.averageFeaturedPity).toBe(70);
+    // Two 50/50 losses in a row (guarantees don't break the loss streak).
+    expect(char.currentLossStreak).toBe(2);
+
+    const std = stats([
+      ...filler(10, NOV, { type: "200" }),
+      wish("Qiqi", 5, NOV, { type: "200" }),
+      ...filler(20, DEC, { type: "200" }),
+      wish("Skyward Harp", 5, DEC, { type: "200", kind: "weapon" }),
+      ...filler(5, "2026-12-20 13:00:00", { type: "200" }),
+    ]).standard;
+    expect(std.sinceCharacter5).toBe(26);
+    expect(std.sinceWeapon5).toBe(5);
   });
 
   it("treats the first 5★ as a minimum and leaves it out of the average", () => {
@@ -131,6 +162,31 @@ describe("manual entries", () => {
     const four = wish("Xingqiu", 4, "2026-12-20 13:00:00", { ...manual, id: "manual-4", pity: 4 });
     expect(run([...filler(2, DEC), four])).toEqual([null, null, 3, 3, 3, 4]);
     expect(run([wish("Qiqi", 5, NOV), ...filler(1, DEC)])).toEqual([3]);
+  });
+
+  it("tracks the current 5★ pity at each 4★", () => {
+    const res = stats([
+      wish("Qiqi", 5, NOV, { ...manual, id: "manual-5", pity: 50 }),
+      wish("", 3, "2026-12-01 11:59:59", { ...manual, id: "manual-3a", untracked: 7 }),
+      wish("Xingqiu", 4, "2026-12-01 12:00:00", { ...manual, id: "manual-4a" }),
+      wish("Bennett", 4, "2026-12-01 12:00:01", { ...manual, id: "manual-4b", pity: 9 }),
+      wish("", 3, "2026-12-01 12:00:02", { ...manual, id: "manual-3b", untracked: 4 }),
+      wish("Fischl", 4, "2026-12-01 12:00:03", { ...manual, id: "manual-4c" }),
+    ]).character;
+    expect(res.fours.map((f) => [f.name, f.pity, f.pity5, f.atLeast5])).toEqual([
+      ["Xingqiu", undefined, 8, false],
+      ["Bennett", 9, 17, false],
+      ["Fischl", 5, 22, false],
+    ]);
+
+    const beforeFive = stats([
+      wish("Xingqiu", 4, NOV, { ...manual, id: "manual-4d", pity: 5 }),
+      wish("Bennett", 4, DEC, { ...manual, id: "manual-4e", pity: 7 }),
+    ]).character;
+    expect(beforeFive.fours.map((f) => [f.pity, f.pity5, f.atLeast5])).toEqual([
+      [5, 5, true],
+      [7, 12, true],
+    ]);
   });
 
   it("finds manual entries an import would duplicate", () => {
@@ -212,6 +268,14 @@ describe("banner times", () => {
     const banners = index.catalog.banners;
     expect(mergeCalendar(banners, [entry(10000147)])).toHaveLength(banners.length);
     expect(mergeCalendar(banners, [entry(10009999)]).at(-1)).toMatchObject({ type: "400", five: ["10009999"] });
+  });
+
+  it("finds the banner version for dated, undated event, and standard pulls", () => {
+    const banners = index.catalog.banners;
+    expect(versionAt(banners, wish("Anastasya", 5, DEC), -5)).toBe("7.3");
+    expect(versionAt(banners, wish("Anastasya", 5, DEC, { undated: true }), -5)).toBe("7.3");
+    expect(versionAt(banners, wish("Qiqi", 5, DEC, { type: "200" }), -5)).toBe("7.3");
+    expect(versionAt(banners, wish("Noelle", 4, "2020-09-28 01:00:00", { type: "100", undated: true }), -5)).toBeUndefined();
   });
 });
 

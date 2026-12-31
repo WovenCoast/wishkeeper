@@ -53,7 +53,7 @@ const isWhole = (value: unknown, min: number, max: number): value is number =>
 const isUid = (value: unknown): value is string => typeof value === "string" && /^\d{9,10}$/.test(value);
 
 function cleanWish(data: Record<string, unknown>): Wish | null {
-  const { uid, id, type, itemId, name, kind, rarity, time, source, pity, result, untracked } = data;
+  const { uid, id, type, itemId, name, kind, rarity, time, source, pity, result, untracked, undated } = data;
   if (!isUid(uid) || !isText(id, 64) || !id || !isBannerType(type) || !isText(itemId, 32) || !isText(name, 120))
     return null;
   if (kind !== "character" && kind !== "weapon") return null;
@@ -63,7 +63,8 @@ function cleanWish(data: Record<string, unknown>): Wish | null {
   if (result !== undefined && result !== "won" && result !== "lost" && result !== "guaranteed") return null;
   if (pity !== undefined && !isWhole(pity, 1, 10_000)) return null;
   if (untracked !== undefined && !isWhole(untracked, 1, 10_000)) return null;
-  return { uid, id, type, itemId, name, kind, rarity, time, source, pity, result, untracked };
+  if (undated !== undefined && undated !== true) return null;
+  return { uid, id, type, itemId, name, kind, rarity, time, source, pity, result, untracked, undated };
 }
 
 function cleanAccount(data: Record<string, unknown>): Account | null {

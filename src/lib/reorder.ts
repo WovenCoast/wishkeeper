@@ -110,7 +110,12 @@ function rebuild(
     const pity = w.pity && Math.max(1, w.pity + newPities.get(w.id)! - (oldPities.get(w.id) ?? 0));
     const next = { ...w, time: toTime(times[i]), pity };
     const was = old.get(w.id);
-    const same = was && was.time === next.time && was.untracked === next.untracked && was.pity === next.pity;
+    const same =
+      was &&
+      was.time === next.time &&
+      was.untracked === next.untracked &&
+      was.pity === next.pity &&
+      was.undated === next.undated;
     return same ? [] : [next];
   });
   const kept = new Set(records.map((w) => w.id));
@@ -148,7 +153,7 @@ export function retimeEntry(
   const before = toSlots(wishes, implied);
   const from = before.findIndex((s) => s.entry?.id === id);
   const moved = before[from]?.entry;
-  if (!moved || moved.time === time) return { save: [], remove: [] };
+  if (!moved || (moved.time === time && !moved.undated)) return { save: [], remove: [] };
 
   const others = before.toSpliced(from, 1);
   const older = others.slice(0, from).findLast((s) => s.entry)?.entry;
@@ -160,7 +165,7 @@ export function retimeEntry(
         const at = (s.entry ?? s.block)?.time;
         return at !== undefined && at <= time;
       }) + 1;
-  return rebuild(wishes, before, others.toSpliced(to, 0, { entry: { ...moved, time } }), id, create);
+  return rebuild(wishes, before, others.toSpliced(to, 0, { entry: { ...moved, time, undated: undefined } }), id, create);
 }
 
 /**
@@ -226,4 +231,17 @@ export function timeInMinute(minute: string, entries: Wish[]): string {
   const taken = entries.map((w) => w.time).filter((t) => t.startsWith(minute));
   if (taken.length === 0) return `${minute}:00`;
   return toTime(Math.max(...taken.map(toMs)) + SECOND);
+}
+
+/**
+ * Picks a timestamp inside `[start, end]` for a manual entry whose date was left blank.
+ * Places it after any existing entries in the same window so additions stay in order,
+ * otherwise starts at `anchor` (leaving room before it for 3★s inside the banner).
+ */
+export function undatedTime(anchor: string, start: string, end: string, entries: Wish[]): string {
+  const startMs = toMs(start);
+  const endMs = toMs(end);
+  const existing = entries.map((w) => toMs(w.time)).filter((ms) => ms >= startMs && ms <= endMs);
+  if (existing.length === 0) return toTime(Math.min(toMs(anchor), endMs));
+  return toTime(Math.min(Math.max(...existing) + SECOND, endMs));
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { pageAfter } from "./history-pages";
-import { addDuds, moveEntry, retimeEntry, setDuds, tenPull, timeInMinute, type Changes } from "./reorder";
+import { addDuds, moveEntry, retimeEntry, setDuds, tenPull, timeInMinute, undatedTime, type Changes } from "./reorder";
 import { sortWishes } from "./stats";
 import type { Item, Wish } from "./types";
 
@@ -106,6 +106,26 @@ describe("changing a date", () => {
   it("goes past other entries", () => {
     expect(shape(retimed("b", "19:00:00"))).toBe("a--cb");
     expect(shape(retimed("c", "09:00:00"))).toBe("ca--b");
+  });
+
+  it("clears the undated flag when given a date, but keeps it when dragged", () => {
+    const undated = [entry("a", "10:00:00", { undated: true }), entry("b", "10:00:01", { undated: true })];
+    const dated = apply(undated, retimeEntry(undated, none, "a", `${day} 10:00:00`, create));
+    expect(dated.find((w) => w.id === "a")!.undated).toBeUndefined();
+
+    const dragged = apply(undated, moveEntry(undated, none, "a", 1, create));
+    expect(dragged.find((w) => w.id === "a")!.undated).toBe(true);
+  });
+
+  it("picks timestamps inside a banner window for undated entries", () => {
+    const start = `${day} 06:00:00`;
+    const anchor = `${day} 07:00:00`;
+    const end = `${day} 18:00:00`;
+    const outside = [entry("old", "05:00:00"), entry("next", "20:00:00")];
+    expect(undatedTime(anchor, start, end, outside)).toBe(anchor);
+    const first = entry("a", "07:00:00", { undated: true });
+    expect(undatedTime(anchor, start, end, [...outside, first])).toBe(`${day} 07:00:01`);
+    expect(undatedTime(`${day} 19:00:00`, start, end, [])).toBe(end);
   });
 });
 

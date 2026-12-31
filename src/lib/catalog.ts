@@ -1,6 +1,6 @@
-import type { Banner, BannerMoment, BannerType, Catalog, Item } from "./types";
+import type { Banner, BannerMoment, BannerType, Catalog, Item, Wish } from "./types";
 import { isBannerType } from "./pools";
-import { momentToMs, msToWall } from "./time";
+import { momentToMs, msToWall, wallToMs } from "./time";
 
 /** Standard-pool characters who also had their own banner once, so "was ever featured" can't identify them. */
 const STANDARD_ONCE_FEATURED = new Set(["Keqing", "Tighnari", "Dehya", "Yumemizuki Mizuki"]);
@@ -173,4 +173,17 @@ export function bannerTitle(banner: Banner, index: CatalogIndex): string {
 
 export function bannersAt(banners: Banner[], ms: number, serverTz: number): Banner[] {
   return banners.filter((b) => momentToMs(b.start, serverTz) <= ms && ms <= momentToMs(b.end, serverTz));
+}
+
+/** Finds the specific event banner matching a wish's type and timestamp, if any. */
+export function bannerForWish(banners: Banner[], wish: Wish, serverTz: number): Banner | undefined {
+  return bannersAt(banners, wallToMs(wish.time, serverTz), serverTz).find((b) => b.type === wish.type);
+}
+
+/** Finds the game version for a wish, even when no specific banner was picked (e.g. dated or Standard pulls). */
+export function versionAt(banners: Banner[], wish: Wish, serverTz: number): string | undefined {
+  const matched = bannerForWish(banners, wish, serverTz);
+  if (matched) return matched.version;
+  if (wish.undated) return undefined;
+  return bannersAt(banners, wallToMs(wish.time, serverTz), serverTz)[0]?.version;
 }

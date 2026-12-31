@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, useSyncExternalStore } from "react";
-import { findItem, type CatalogIndex } from "@/lib/catalog";
+import { findItem, versionAt, type CatalogIndex } from "@/lib/catalog";
 import { db } from "@/lib/db";
 import { BANNER_NAMES, getPool, POOLS, poolOf } from "@/lib/pools";
 import type { Pull } from "@/lib/stats";
@@ -39,7 +39,7 @@ function joinRuns(wishes: Wish[]): Wish[][] {
 }
 
 export function History() {
-  const { wishes, stats, index } = useTracker();
+  const { wishes, stats, index, tz } = useTracker();
   const [pool, setPool] = useState<Pool | "all">("all");
   const [rarity, setRarity] = useState("all");
   const [search, setSearch] = useState("");
@@ -108,9 +108,9 @@ export function History() {
       </p>
       {matches.length > 0 &&
         (wide ? (
-          <Table rows={matches.slice(0, limit)} pulls={pulls} index={index} />
+          <Table rows={matches.slice(0, limit)} pulls={pulls} index={index} tz={tz} />
         ) : (
-          <Cards rows={matches.slice(0, limit)} pulls={pulls} index={index} />
+          <Cards rows={matches.slice(0, limit)} pulls={pulls} index={index} tz={tz} />
         ))}
       {limit < matches.length && (
         <button className="btn mt-4" onClick={() => setLimit(limit + PAGE)}>
@@ -125,9 +125,10 @@ interface RowsProps {
   rows: Wish[][];
   pulls: Map<string, Pull>;
   index: CatalogIndex;
+  tz: number;
 }
 
-function Table({ rows, pulls, index }: RowsProps) {
+function Table({ rows, pulls, index, tz }: RowsProps) {
   return (
     <div className="panel relative overflow-x-auto">
       <table className="w-full">
@@ -149,7 +150,13 @@ function Table({ rows, pulls, index }: RowsProps) {
             return w.untracked ? (
               <RunRow key={w.id} run={row} />
             ) : (
-              <Row key={w.id} wish={w} pull={pulls.get(w.id)} item={findItem(index, w.itemId, w.name)} />
+              <Row
+                key={w.id}
+                wish={w}
+                pull={pulls.get(w.id)}
+                item={findItem(index, w.itemId, w.name)}
+                version={versionAt(index.catalog.banners, w, tz)}
+              />
             );
           })}
         </tbody>
@@ -159,7 +166,7 @@ function Table({ rows, pulls, index }: RowsProps) {
 }
 
 /** The same history for phones: full cards for 4★s and 5★s, and slim lines for the 3★s between them. */
-function Cards({ rows, pulls, index }: RowsProps) {
+function Cards({ rows, pulls, index, tz }: RowsProps) {
   return (
     <ul className="space-y-2">
       {rows.map((row) => {
@@ -174,13 +181,14 @@ function Cards({ rows, pulls, index }: RowsProps) {
         }
         const item = findItem(index, w.itemId, w.name);
         const pull = pulls.get(w.id);
+        const version = versionAt(index.catalog.banners, w, tz);
         return pull ? (
-          <PullCard key={w.id} pull={pull} item={item} />
+          <PullCard key={w.id} pull={pull} item={item} version={version} />
         ) : (
           <li key={w.id} className="flex items-center gap-3 px-3 py-1 text-sm text-muted">
             <Portrait item={item} name={w.name} rarity={w.rarity} size={28} />
             <span className="min-w-0 flex-1 truncate">{w.name}</span>
-            <span className="whitespace-nowrap">{formatDate(w.time)}</span>
+            {!w.undated && <span className="whitespace-nowrap">{formatDate(w.time)}</span>}
           </li>
         );
       })}
@@ -188,17 +196,22 @@ function Cards({ rows, pulls, index }: RowsProps) {
   );
 }
 
-function PullCard({ pull, item }: { pull: Pull; item: Pull["item"] }) {
+function PullCard({ pull, item, version }: { pull: Pull; item: Pull["item"]; version?: string }) {
   const { wish } = pull;
   return (
     <li className={`reveal panel flex gap-3 p-3 ${wish.rarity === 5 ? "border-mark!" : ""}`}>
       <Portrait item={item} name={wish.name} rarity={wish.rarity} size={52} />
       <div className="min-w-0 flex-1">
         <p className="leading-snug font-semibold">{wish.name}</p>
-        <p className="text-sm text-muted">{BANNER_NAMES[wish.type]}</p>
         <p className="text-sm text-muted">
-          {formatDate(wish.time)}, <span className="tabular-nums">{wish.time.slice(11, 16)}</span>
+          {BANNER_NAMES[wish.type]}
+          {version && ` · v${version}`}
         </p>
+        {!wish.undated && (
+          <p className="text-sm text-muted">
+            {formatDate(wish.time)}, <span className="tabular-nums">{wish.time.slice(11, 16)}</span>
+          </p>
+        )}
         <OutcomeTag outcome={pull.outcome} roll={getPool(poolOf(wish.type)).roll} />
       </div>
       <div className="flex flex-col items-end justify-between">
@@ -250,7 +263,7 @@ function RunRow({ run }: { run: Wish[] }) {
   );
 }
 
-function Row({ wish, pull, item }: { wish: Wish; pull?: Pull; item: Pull["item"] }) {
+function Row({ wish, pull, item, version }: { wish: Wish; pull?: Pull; item: Pull["item"]; version?: string }) {
   return (
     <tr>
       <td className="td">
@@ -261,8 +274,11 @@ function Row({ wish, pull, item }: { wish: Wish; pull?: Pull; item: Pull["item"]
       </td>
       <td className="td text-right tabular-nums">{pull && pityText(pull)}</td>
       <td className="td">{pull && <OutcomeTag outcome={pull.outcome} roll={getPool(poolOf(wish.type)).roll} />}</td>
-      <td className="td whitespace-nowrap">{BANNER_NAMES[wish.type]}</td>
-      <td className="td whitespace-nowrap text-muted tabular-nums">{wish.time.slice(0, 16)}</td>
+      <td className="td whitespace-nowrap">
+        {BANNER_NAMES[wish.type]}
+        {version && <span className="text-muted tabular-nums"> · v{version}</span>}
+      </td>
+      <td className="td whitespace-nowrap text-muted tabular-nums">{wish.undated ? "–" : wish.time.slice(0, 16)}</td>
       <td className="td text-right">
         {wish.source === "manual" && <DeleteButton wishes={[wish]} label={wish.name} />}
       </td>

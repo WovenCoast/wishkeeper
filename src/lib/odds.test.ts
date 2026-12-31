@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { chanceWithin, luckierThan, pityDistribution } from "./odds";
+import {
+  chanceFraction,
+  chanceWithin,
+  expectedEarlyRate,
+  expectedRemaining,
+  featuredChanceWithin,
+  luckierThan,
+  pityDistribution,
+  rollLuckierThan,
+} from "./odds";
 import { getPool } from "./pools";
 
 describe("odds", () => {
@@ -28,5 +37,33 @@ describe("odds", () => {
     const started = performance.now();
     luckierThan(Array<number>(200).fill(62), "character");
     expect(performance.now() - started).toBeLessThan(1000);
+  });
+
+  it("estimates remaining pulls and featured odds", () => {
+    expect(Math.abs(expectedRemaining(0, "character") - getPool("character").expectedPity!)).toBeLessThan(1);
+    expect(expectedRemaining(89, "character")).toBe(1);
+    expect(featuredChanceWithin(10, 40, true, "character")).toBeCloseTo(chanceWithin(10, 40, "character"));
+    expect(featuredChanceWithin(1, 89, false, "character")).toBeCloseTo(0.5);
+    expect(featuredChanceWithin(180, 0, false, "character")).toBeCloseTo(1);
+    expect(expectedEarlyRate("character")).toBeCloseTo(0.3555, 3);
+    expect(expectedEarlyRate("beginner")).toBeUndefined();
+  });
+
+  it("ranks 50/50 luck symmetrically", () => {
+    expect(rollLuckierThan(5, 5, 0.5)).toBeCloseTo(0.5);
+    expect(rollLuckierThan(6, 0, 0.5)).toBeGreaterThan(0.95);
+    expect(rollLuckierThan(0, 6, 0.5)).toBeLessThan(0.05);
+  });
+
+  it("formats probabilities as readable fractions", () => {
+    expect(chanceFraction(0.006)).toBe("1/167");
+    expect(chanceFraction(0.0584)).toBe("1/17");
+    expect(chanceFraction(0.25)).toBe("1/4");
+    expect(chanceFraction(0.5)).toBe("1/2");
+    expect(chanceFraction(0.75)).toBe("3/4");
+    expect(chanceFraction(0.95)).toBe("19/20");
+    expect(chanceFraction(0.9995)).toBe(">999/1000");
+    expect(chanceFraction(0)).toBeUndefined();
+    expect(chanceFraction(1)).toBeUndefined();
   });
 });

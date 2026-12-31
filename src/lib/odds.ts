@@ -22,6 +22,83 @@ export function chanceWithin(pulls: number, pity: number, pool: Pool): number {
   return 1 - miss;
 }
 
+/** Expected pulls remaining until the next 5★, given the current pity. */
+export function expectedRemaining(pity: number, pool: Pool): number {
+  const hard = getPool(pool).hardPity;
+  if (pity >= hard) return 1;
+  let alive = 1;
+  let expected = 0;
+  for (let k = 1; pity + k <= hard; k++) {
+    const p = rateAt(pity + k, pool);
+    expected += k * alive * p;
+    alive *= 1 - p;
+  }
+  return expected;
+}
+
+/** Chance of getting at least one featured 5★ within `pulls` pulls. */
+export function featuredChanceWithin(pulls: number, pity: number, guaranteed: boolean, pool: Pool): number {
+  if (pulls <= 0) return 0;
+  if (guaranteed) return chanceWithin(pulls, pity, pool);
+  const win = pool === "weapon" ? 0.75 : 0.5;
+  const fromZero = [0];
+  let miss = 1;
+  for (let i = 1; i <= pulls; i++) {
+    miss *= 1 - rateAt(i, pool);
+    fromZero.push(1 - miss);
+  }
+  const hard = getPool(pool).hardPity;
+  let alive = 1;
+  let total = 0;
+  for (let k = 1; k <= pulls && pity + k <= hard; k++) {
+    const p = rateAt(pity + k, pool);
+    total += alive * p * (win + (1 - win) * fromZero[pulls - k]);
+    alive *= 1 - p;
+  }
+  return Math.min(1, total);
+}
+
+/** Expected share of 5★s arriving before soft pity. */
+export function expectedEarlyRate(pool: Pool): number | undefined {
+  const soft = getPool(pool).softPity;
+  return soft ? chanceWithin(soft - 1, 0, pool) : undefined;
+}
+
+/** Share of players with the same number of rolls who won fewer, counting ties as half. */
+export function rollLuckierThan(won: number, lost: number, winRate: number): number {
+  const n = won + lost;
+  if (n === 0) return 0.5;
+  let dist = [1];
+  for (let i = 0; i < n; i++) {
+    const next = new Array<number>(dist.length + 1).fill(0);
+    for (let w = 0; w < dist.length; w++) {
+      next[w] += dist[w] * (1 - winRate);
+      next[w + 1] += dist[w] * winRate;
+    }
+    dist = next;
+  }
+  return dist.reduce((sum, chance, w) => sum + (w < won ? chance : w === won ? chance / 2 : 0), 0);
+}
+
+/** Formats a probability in (0, 1) as a compact fraction like "1/167" or "3/4". */
+export function chanceFraction(value: number): string | undefined {
+  if (value <= 0 || value >= 1) return undefined;
+  if (value < 0.1) return `1/${Math.max(2, Math.round(1 / value))}`;
+  if (value > 0.999) return ">999/1000";
+  if (value > 0.9) {
+    const den = Math.max(2, Math.round(1 / (1 - value)));
+    return `${den - 1}/${den}`;
+  }
+  let best = { num: 1, den: 2, err: Infinity };
+  for (let den = 2; den <= 20; den++) {
+    const num = Math.max(1, Math.min(den - 1, Math.round(value * den)));
+    const err = Math.abs(num / den - value);
+    if (err <= 0.01) return `${num}/${den}`;
+    if (err < best.err) best = { num, den, err };
+  }
+  return `${best.num}/${best.den}`;
+}
+
 /** Chance that a 5★ arrives on exactly pull n. Index 0 is unused. */
 export function pityDistribution(pool: Pool): number[] {
   const chances = [0];

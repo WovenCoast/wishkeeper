@@ -15,12 +15,12 @@ import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifi
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Fragment, useState } from "react";
-import { bannersAt, bannerTitle } from "@/lib/catalog";
+import { bannerForWish, bannerTitle, versionAt } from "@/lib/catalog";
 import { db, newManualId } from "@/lib/db";
 import { pageAfter } from "@/lib/history-pages";
 import { BANNER_NAMES, POOLS, poolOf } from "@/lib/pools";
 import { moveEntry, retimeEntry, setDuds, toSlots, type Changes, type Slot } from "@/lib/reorder";
-import { sortWishes } from "@/lib/stats";
+import { computeStats, sortWishes, type Pull } from "@/lib/stats";
 import { formatDate, momentToMs, wallToMs } from "@/lib/time";
 import type { Item, Pool, Wish } from "@/lib/types";
 import { useTracker } from "./tracker";
@@ -31,6 +31,7 @@ const PAGE = 20;
 /** Runs of 3★s past any possible pity are drawn as one line. */
 const LONGEST_RUN = 100;
 const LAUNCH = "2020-09-28 00:00:00";
+const LINES_KEY = "manual-list:show-lines";
 
 /** A stretch of the list: an entry, or none at the very top, and the duds pulled just before it. */
 interface Stretch {
@@ -62,6 +63,13 @@ async function saveChanges({ save, remove }: Changes) {
 export function ManualList({ pool, onPool }: { pool: Pool; onPool: (pool: Pool) => void }) {
   const { account, wishes, stats, index, tz } = useTracker();
   const [limit, setLimit] = useState(PAGE);
+  const [showLines, setShowLines] = useState(() => {
+    try {
+      return localStorage.getItem(LINES_KEY) !== "false";
+    } catch {
+      return true;
+    }
+  });
   const [move, setMove] = useState<{ undo: Changes; message: string }>();
   // Holds the new order until the database reports it back, so rows don't jump.
   const [pending, setPending] = useState<{ basedOn: Wish[]; entries: Wish[] }>();
@@ -70,12 +78,23 @@ export function ManualList({ pool, onPool }: { pool: Pool; onPool: (pool: Pool) 
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
+  function toggleLines(next: boolean) {
+    setShowLines(next);
+    try {
+      localStorage.setItem(LINES_KEY, String(next));
+    } catch {
+      // Storage can be blocked.
+    }
+  }
+
   const typedIn = wishes.filter((w) => w.source === "manual");
   const isPending = pending?.basedOn === wishes;
   const records = (isPending ? pending.entries : typedIn).filter((w) => poolOf(w.type) === pool);
-  const implied = new Map(
-    isPending ? [] : [...stats[pool].fives, ...stats[pool].fours].map((p) => [p.wish.id, p.implied]),
-  );
+  const poolStats = isPending
+    ? computeStats([...wishes.filter((w) => w.source !== "manual"), ...pending.entries], account, index, tz)[pool]
+    : stats[pool];
+  const pulls = new Map([...poolStats.fives, ...poolStats.fours].map((p) => [p.wish.id, p]));
+  const implied = new Map(isPending ? [] : [...pulls.entries()].map(([id, p]) => [id, p.implied]));
   const slots = toSlots(records, implied);
   const stretches = toStretches(slots);
   const shown = stretches.slice(0, limit + 1);
@@ -112,7 +131,7 @@ export function ManualList({ pool, onPool }: { pool: Pool; onPool: (pool: Pool) 
   };
 
   function bannerCheck(wish: Wish) {
-    const banner = bannersAt(index.catalog.banners, wallToMs(wish.time, tz), tz).find((b) => b.type === wish.type);
+    const banner = bannerForWish(index.catalog.banners, wish, tz);
     const onBanner = (time: string) => {
       if (!banner) return true;
       const ms = wallToMs(time, tz);
@@ -138,14 +157,17 @@ export function ManualList({ pool, onPool }: { pool: Pool; onPool: (pool: Pool) 
 
     if (moved) {
       const { banner, onBanner } = bannerCheck(moved);
-      const time = updates.get(moved.id)?.time ?? moved.time;
+      const updated = updates.get(moved.id) ?? moved;
+      const time = updated.time;
       setMove({
         undo: {
           save: records.filter((w) => updates.has(w.id) || gone.has(w.id)),
           remove: save.filter((w) => !known.has(w.id)),
         },
         message:
-          `Moved ${moved.name} to ${formatDate(time)}, ${time.slice(11)}.` +
+          (updated.undated
+            ? `Moved ${moved.name}.`
+            : `Moved ${moved.name} to ${formatDate(time)}, ${time.slice(11)}.`) +
           (banner && !onBanner(time)
             ? ` That's outside the ${bannerTitle(banner, index)} banner, so its result may change.`
             : ""),
@@ -177,10 +199,23 @@ export function ManualList({ pool, onPool }: { pool: Pool; onPool: (pool: Pool) 
         <h2 className="text-xl font-bold">Typed in so far</h2>
         {pools.length > 1 && <Tabs label="Wish history" options={pools} value={pool} onChange={onPool} />}
       </div>
-      <p className="mb-4 max-w-prose text-sm text-muted">
-        Newest first, five to a page like the in-game wish history. Each thin line is a 3★. Drag an entry to its place
-        among them, type how many 3★s came in between, or click its date to change it.
-      </p>
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+        <p className="max-w-prose text-sm text-muted">
+          {showLines
+            ? "Newest first, five to a page like the in-game wish history. Each thin line is a 3★. Drag an entry to its place among them, type how many 3★s came in between, or click its date to change it."
+            : "Newest first. Drag an entry to reorder it, type how many 3★s came in between, or click its date to change it."}
+        </p>
+        <label className="flex shrink-0 cursor-pointer items-center gap-2 text-sm">
+          <input
+            id="manual-show-lines"
+            type="checkbox"
+            className="size-4 accent-(--accent)"
+            checked={showLines}
+            onChange={(e) => toggleLines(e.target.checked)}
+          />
+          Show 3★ lines and pages
+        </label>
+      </div>
       <div role="status" className="empty:hidden">
         {move && (
           <p className="mb-3">
@@ -213,49 +248,61 @@ export function ManualList({ pool, onPool }: { pool: Pool; onPool: (pool: Pool) 
           <SortableContext
             items={shown.flatMap(({ entry, duds }) => [
               ...(entry ? [entry.id] : []),
-              ...(duds.length <= LONGEST_RUN ? duds.map(dudId) : []),
+              ...(showLines && duds.length <= LONGEST_RUN ? duds.map(dudId) : []),
             ])}
             strategy={verticalListSortingStrategy}
           >
             <ul>
-              {shown.map(({ entry, index: at, duds }, i) => (
-                <Fragment key={entry?.id ?? "top"}>
-                  {entry && (
-                    <>
-                      <Row
-                        wish={entry}
-                        item={index.byId.get(entry.itemId)}
-                        tz={tz}
-                        onRetime={(time) => retime(entry, time)}
-                        onDelete={() => {
-                          setMove(undefined);
-                          void db.wishes.delete([entry.uid, entry.id]);
-                        }}
-                      />
-                      <PageBreak pulls={slots.length - at} />
-                    </>
-                  )}
-                  <DudCount
-                    key={duds.length}
-                    count={duds.length}
-                    newer={entry?.name}
-                    older={stretches[i + 1]?.entry?.name}
-                    onChange={(count) => void commit(setDuds(records, implied, entry?.id, count, createDuds))}
-                  />
-                  {duds.length > LONGEST_RUN ? (
-                    <li className="py-2 pl-10" aria-hidden>
-                      <span className="block h-2 rounded-full bg-pip-three" />
-                    </li>
-                  ) : (
-                    duds.map((slot) => (
-                      <Fragment key={slot}>
-                        <DudLine id={dudId(slot)} />
-                        <PageBreak pulls={slots.length - slot} />
-                      </Fragment>
-                    ))
-                  )}
-                </Fragment>
-              ))}
+              {shown.map(({ entry, index: at, duds }, i) => {
+                const entryBanner = entry ? bannerForWish(index.catalog.banners, entry, tz) : undefined;
+                const entryVersion = entry && !entryBanner ? versionAt(index.catalog.banners, entry, tz) : undefined;
+                const bannerLabel = entryBanner
+                  ? `${bannerTitle(entryBanner, index)} (${entryBanner.version})`
+                  : entryVersion
+                    ? `v${entryVersion}`
+                    : undefined;
+                return (
+                  <Fragment key={entry?.id ?? "top"}>
+                    {entry && (
+                      <>
+                        <Row
+                          wish={entry}
+                          pull={pulls.get(entry.id)}
+                          item={index.byId.get(entry.itemId)}
+                          bannerLabel={bannerLabel}
+                          tz={tz}
+                          onRetime={(time) => retime(entry, time)}
+                          onDelete={() => {
+                            setMove(undefined);
+                            void db.wishes.delete([entry.uid, entry.id]);
+                          }}
+                        />
+                        {showLines && <PageBreak pulls={slots.length - at} />}
+                      </>
+                    )}
+                    <DudCount
+                      key={duds.length}
+                      count={duds.length}
+                      newer={entry?.name}
+                      older={stretches[i + 1]?.entry?.name}
+                      onChange={(count) => void commit(setDuds(records, implied, entry?.id, count, createDuds))}
+                    />
+                    {showLines &&
+                      (duds.length > LONGEST_RUN ? (
+                        <li className="py-2 pl-10" aria-hidden>
+                          <span className="block h-2 rounded-full bg-pip-three" />
+                        </li>
+                      ) : (
+                        duds.map((slot) => (
+                          <Fragment key={slot}>
+                            <DudLine id={dudId(slot)} />
+                            <PageBreak pulls={slots.length - slot} />
+                          </Fragment>
+                        ))
+                      ))}
+                  </Fragment>
+                );
+              })}
             </ul>
           </SortableContext>
         </DndContext>
@@ -343,13 +390,17 @@ function DudCount({
 
 function Row({
   wish,
+  pull,
   item,
+  bannerLabel,
   tz,
   onRetime,
   onDelete,
 }: {
   wish: Wish;
+  pull?: Pull;
   item?: Item;
+  bannerLabel?: string;
   tz: number;
   onRetime: (time: string) => void;
   onDelete: () => void;
@@ -357,6 +408,7 @@ function Row({
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: wish.id,
   });
+  const fivePity = pull ? `${pull.pity5}${pull.atLeast5 ? "+" : ""}` : undefined;
   return (
     <li
       ref={setNodeRef}
@@ -377,9 +429,14 @@ function Row({
       <Portrait item={item} name={wish.name} rarity={wish.rarity} size={36} />
       <div className="min-w-0 flex-1">
         <span className="font-semibold">{wish.name}</span>
-        {wish.pity !== undefined && <span> at pity {wish.pity}</span>}
+        {fivePity && (
+          <span className="tabular-nums">
+            {wish.rarity === 4 ? ` at 5★ pity ${fivePity}` : ` at pity ${fivePity}`}
+          </span>
+        )}
         <div className="text-sm text-muted">
-          {BANNER_NAMES[wish.type]}, <EditableTime wish={wish} tz={tz} onSave={onRetime} />
+          {BANNER_NAMES[wish.type]}
+          {bannerLabel && `, ${bannerLabel}`}, <EditableTime wish={wish} tz={tz} onSave={onRetime} />
         </div>
       </div>
       <button className="text-sm text-danger underline" aria-label={`Delete ${wish.name}`} onClick={onDelete}>
@@ -402,7 +459,7 @@ function EditableTime({ wish, tz, onSave }: { wish: Wish; tz: number; onSave: (t
 
   function save() {
     if (draft === undefined) return;
-    if (!draft) return setError("Enter a full date and time.");
+    if (!draft) return wish.undated ? close() : setError("Enter a full date and time.");
     // Browsers leave the seconds out when they're zero.
     const time = draft.replace("T", " ").padEnd(19, ":00");
     if (time < LAUNCH) return setError("That's before the game came out.");
@@ -415,11 +472,15 @@ function EditableTime({ wish, tz, onSave }: { wish: Wish; tz: number; onSave: (t
     return (
       <button
         type="button"
-        aria-label={`Change date of ${wish.name}, ${formatDate(wish.time)}, ${wish.time.slice(11)}`}
+        aria-label={
+          wish.undated
+            ? `Set date of ${wish.name}`
+            : `Change date of ${wish.name}, ${formatDate(wish.time)}, ${wish.time.slice(11)}`
+        }
         className="tabular-nums underline decoration-dotted underline-offset-4 hover:text-fg"
-        onClick={() => setDraft(wish.time.replace(" ", "T"))}
+        onClick={() => setDraft(wish.undated ? "" : wish.time.replace(" ", "T"))}
       >
-        {formatDate(wish.time)}, {wish.time.slice(11)}
+        {wish.undated ? "No date" : `${formatDate(wish.time)}, ${wish.time.slice(11)}`}
       </button>
     );
   }

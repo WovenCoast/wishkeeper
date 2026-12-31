@@ -4,7 +4,7 @@ import { useState } from "react";
 import { bannerKey, bannersAt, bannerTitle } from "@/lib/catalog";
 import { db, newManualId } from "@/lib/db";
 import { BANNER_NAMES, getPool, poolOf } from "@/lib/pools";
-import { addDuds, timeInMinute } from "@/lib/reorder";
+import { addDuds, timeInMinute, undatedTime } from "@/lib/reorder";
 import { formatDate, momentToMs, msToWall, wallToMs } from "@/lib/time";
 import type { Banner, BannerType, FiveStarResult, Item, Rarity, Wish } from "@/lib/types";
 import { ItemSelect } from "./item-select";
@@ -31,6 +31,7 @@ export function ManualEntry() {
   const [type, setType] = useState<BannerType>("301");
   const [bannerId, setBannerId] = useState("");
   const [time, setTime] = useState(() => toInput(Date.now(), tz));
+  const [timeEdited, setTimeEdited] = useState(false);
   const [itemId, setItemId] = useState("");
   const [pity, setPity] = useState("");
   const [result, setResult] = useState<FiveStarResult | "auto">("auto");
@@ -52,24 +53,38 @@ export function ManualEntry() {
     to: toInput(Math.min(momentToMs(b.end, tz), now), tz),
   });
   const banner = banners.find((b) => bannerKey(b) === bannerId);
+  const dateOptional = Boolean(banner) || type === "100";
   const limits = banner ? range(banner) : { from: "2020-09-28T00:00", to: toInput(now, tz) };
-  const featured = time
-    ? (banner ? [banner] : bannersAt(banners, wallToMs(time, tz), tz))
-        .flatMap((b) => [...b.five, ...b.four])
-        .flatMap((id) => index.byId.get(id) ?? [])
-    : [];
+  const featured = (banner ? [banner] : time ? bannersAt(banners, wallToMs(time, tz), tz) : [])
+    .flatMap((b) => [...b.five, ...b.four])
+    .flatMap((id) => index.byId.get(id) ?? []);
 
   function changeType(next: BannerType) {
     setType(next);
     setBannerId("");
+    if (next === "100") {
+      if (!timeEdited) setTime("");
+    } else if (!time) {
+      setTime(toInput(now, tz));
+      setTimeEdited(false);
+    }
   }
 
   function changeBanner(id: string) {
     setBannerId(id);
     const chosen = banners.find((b) => bannerKey(b) === id);
-    if (!chosen) return;
+    if (!chosen) {
+      if (!time) {
+        setTime(toInput(now, tz));
+        setTimeEdited(false);
+      }
+      return;
+    }
     const { from, to } = range(chosen);
-    if (time < from || time > to) setTime(from);
+    if (!timeEdited || (time && (time < from || time > to))) {
+      setTime("");
+      setTimeEdited(false);
+    }
   }
 
   async function submit(event: React.FormEvent) {
@@ -92,26 +107,42 @@ export function ManualEntry() {
         time: "",
         source: "manual",
       });
-      await db.wishes.put(addDuds(history, pulls, msToWall(Date.now(), tz), blank));
+      await db.wishes.put(addDuds(history, pulls, msToWall(now, tz), blank));
       return setAdded(`Added ${pulls} × 3★ to the top of the list.`);
     }
 
-    if (!time) return setError("Choose a date and time.");
-    if (wallToMs(time, tz) > Date.now()) return setError("That time hasn't happened yet on your server.");
-
-    if (banner && (time < limits.from || time > limits.to)) {
-      return setError("That's outside the dates this banner ran. Change the time, or choose no specific banner.");
+    let wishTime: string;
+    let undated: true | undefined;
+    if (time) {
+      if (wallToMs(time, tz) > now) return setError("That time hasn't happened yet on your server.");
+      if (banner && (time < limits.from || time > limits.to)) {
+        return setError("That's outside the dates this banner ran. Change the time, or choose no specific banner.");
+      }
+      wishTime = timeInMinute(
+        time.replace("T", " "),
+        wishes.filter((w) => w.source === "manual"),
+      );
+    } else {
+      if (!dateOptional) return setError("Choose a date and time.");
+      const poolManual = wishes.filter((w) => w.source === "manual" && poolOf(w.type) === pool.id);
+      if (banner) {
+        const startMs = momentToMs(banner.start, tz);
+        const endMs = Math.min(momentToMs(banner.end, tz), now);
+        const anchorMs = Math.min(startMs + 3_600_000, endMs);
+        wishTime = undatedTime(msToWall(anchorMs, tz), msToWall(startMs, tz), msToWall(endMs, tz), poolManual);
+      } else {
+        wishTime = undatedTime("2020-09-28 01:00:00", "2020-09-28 00:00:00", msToWall(now, tz), poolManual);
+      }
+      undated = true;
     }
 
     const base = {
       uid: account.uid,
       id: newManualId(),
       type,
-      time: timeInMinute(
-        time.replace("T", " "),
-        wishes.filter((w) => w.source === "manual"),
-      ),
+      time: wishTime,
       source: "manual" as const,
+      ...(undated && { undated }),
     };
 
     if (!item) return setError("Choose a character or weapon.");
@@ -194,11 +225,14 @@ export function ManualEntry() {
             )}
             {mode === "item" && (
               <Field
-                label="Date and time (server time)"
+                label={dateOptional ? "Date and time (optional)" : "Date and time (server time)"}
                 id="manual-time"
                 hint={
-                  banner &&
-                  `${formatDate(limits.from)}, ${limits.from.slice(11)} to ${formatDate(limits.to)}, ${limits.to.slice(11)}`
+                  banner
+                    ? `Server time. ${formatDate(limits.from)}, ${limits.from.slice(11)} to ${formatDate(limits.to)}, ${limits.to.slice(11)}`
+                    : type === "100"
+                      ? "Server time. Leave blank if you don't know when you pulled on Beginners' Wish."
+                      : undefined
                 }
               >
                 <input
@@ -208,7 +242,10 @@ export function ManualEntry() {
                   min={limits.from}
                   max={limits.to}
                   value={time}
-                  onChange={(e) => setTime(e.target.value)}
+                  onChange={(e) => {
+                    setTime(e.target.value);
+                    setTimeEdited(e.target.value !== "");
+                  }}
                 />
               </Field>
             )}
@@ -238,7 +275,14 @@ export function ManualEntry() {
                   onChange={setItemId}
                 />
               </Field>
-              {featured.length > 0 && <FeaturedPicks items={featured} selected={item} onPick={setItemId} />}
+              {featured.length > 0 && (
+                <FeaturedPicks
+                  items={featured}
+                  selected={item}
+                  label={banner ? "Featured on this banner" : "Featured on that date"}
+                  onPick={setItemId}
+                />
+              )}
               <div className="grid gap-5 sm:grid-cols-2">
                 <Field
                   label="Pity (optional)"
@@ -287,15 +331,17 @@ export function ManualEntry() {
 function FeaturedPicks({
   items,
   selected,
+  label,
   onPick,
 }: {
   items: Item[];
   selected?: Item;
+  label: string;
   onPick: (itemId: string) => void;
 }) {
   return (
     <div>
-      <p className="mb-2 text-sm text-muted">Featured on that date</p>
+      <p className="mb-2 text-sm text-muted">{label}</p>
       <div className="flex flex-wrap gap-2">
         {items.map((i) => (
           <button

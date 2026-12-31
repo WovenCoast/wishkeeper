@@ -36,7 +36,7 @@ export function PityTimeline({ data, pool }: { data: PoolStats; pool: PoolInfo }
         <p className="flex flex-wrap items-center gap-x-3" aria-live="polite">
           <span className="font-semibold">{selected.name}</span>
           <span className="text-muted">
-            {pityText(selected)} pulls, {formatDate(selected.wish.time)}
+            {pityText(selected)} pulls{!selected.wish.undated && `, ${formatDate(selected.wish.time)}`}
           </span>
           <OutcomeTag outcome={selected.outcome} roll={pool.roll} />
         </p>
@@ -63,7 +63,7 @@ export function PityTimeline({ data, pool }: { data: PoolStats; pool: PoolInfo }
             <ol className="mt-1.5 mr-32 flex text-center text-xs text-muted" aria-hidden>
               {data.fives.map((pull) => (
                 <li key={pull.wish.id} className={COLUMN}>
-                  {formatDate(pull.wish.time).replace(/ \d+$/, "")}
+                  {pull.wish.undated ? "–" : formatDate(pull.wish.time).replace(/ \d+$/, "")}
                 </li>
               ))}
             </ol>
@@ -101,7 +101,7 @@ function Column({
       <button
         type="button"
         aria-pressed={active}
-        aria-label={`${pull.name}, pity ${pityText(pull)}, ${formatDate(pull.wish.time)}`}
+        aria-label={`${pull.name}, pity ${pityText(pull)}${pull.wish.undated ? "" : `, ${formatDate(pull.wish.time)}`}`}
         className="relative block h-full w-full"
         onClick={onPick}
         onPointerEnter={onPick}
